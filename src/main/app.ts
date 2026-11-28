@@ -54,7 +54,12 @@ import { readEnvApiKey } from './config/envFallback';
 import { resolveLocale } from './i18n/resolveLocale';
 import { createT, getDictionary } from '../shared/i18n';
 import { IPC } from '../shared/events';
-import { DEFAULT_TRANSCRIPT_WINDOW, type SttStatus } from '../shared/assistant';
+import {
+  DEFAULT_TRANSCRIPT_WINDOW,
+  resolveAssistantPrefs,
+  type SttStatus,
+} from '../shared/assistant';
+import { translateUsdPerMin } from '../shared/usage';
 import {
   OFFSCREEN_IPC,
   isLevelReport,
@@ -231,21 +236,33 @@ class OffscreenBridge implements OffscreenController, PassthroughOffscreen {
     const fromOffscreen = (e: IpcMainEvent): boolean =>
       !this.contents.isDestroyed() && e.sender === this.contents;
     this.listeners = [
-      [OFFSCREEN_IPC.Pcm, (e, payload) => {
-        if (!fromOffscreen(e) || !isPcmPayload(payload)) return;
-        (this.pcmCallbacks.get(payload.streamId) ?? this.tapCallbacks.get(payload.streamId))?.(
-          payload.base64,
-        );
-      }],
-      [OFFSCREEN_IPC.Level, (e, payload) => {
-        if (fromOffscreen(e) && isLevelReport(payload)) signals.onLevel(payload);
-      }],
-      [OFFSCREEN_IPC.StreamEvent, (e, payload) => {
-        if (fromOffscreen(e) && isStreamEvent(payload)) signals.onStreamEvent(payload);
-      }],
-      [OFFSCREEN_IPC.DeviceChange, (e) => {
-        if (fromOffscreen(e)) signals.onDeviceChange();
-      }],
+      [
+        OFFSCREEN_IPC.Pcm,
+        (e, payload) => {
+          if (!fromOffscreen(e) || !isPcmPayload(payload)) return;
+          (this.pcmCallbacks.get(payload.streamId) ?? this.tapCallbacks.get(payload.streamId))?.(
+            payload.base64,
+          );
+        },
+      ],
+      [
+        OFFSCREEN_IPC.Level,
+        (e, payload) => {
+          if (fromOffscreen(e) && isLevelReport(payload)) signals.onLevel(payload);
+        },
+      ],
+      [
+        OFFSCREEN_IPC.StreamEvent,
+        (e, payload) => {
+          if (fromOffscreen(e) && isStreamEvent(payload)) signals.onStreamEvent(payload);
+        },
+      ],
+      [
+        OFFSCREEN_IPC.DeviceChange,
+        (e) => {
+          if (fromOffscreen(e)) signals.onDeviceChange();
+        },
+      ],
     ];
     for (const [channel, fn] of this.listeners) ipcMain.on(channel, fn);
   }
@@ -314,7 +331,12 @@ class OffscreenBridge implements OffscreenController, PassthroughOffscreen {
     if (!isInputMeasurement(result)) throw new Error('measureInput returned an invalid result');
     return { maxRmsDb: result.maxRmsDb, digitalSilence: result.digitalSilence };
   }
-  async playTone(deviceId: string, ms: number, frequencyHz: number, gainDb?: number): Promise<void> {
+  async playTone(
+    deviceId: string,
+    ms: number,
+    frequencyHz: number,
+    gainDb?: number,
+  ): Promise<void> {
     if (!this.isAlive()) throw new Error('offscreen window unavailable');
     const gainArg = gainDb === undefined ? '' : `, ${JSON.stringify(gainDb)}`;
     await this.exec(
@@ -366,9 +388,7 @@ class OffscreenBridge implements OffscreenController, PassthroughOffscreen {
     this.pcmCallbacks.clear();
     this.tapCallbacks.clear();
     if (!this.isAlive()) return;
-    this.contents
-      .executeJavaScript('window.offscreen.stopAll()')
-      .catch(() => undefined);
+    this.contents.executeJavaScript('window.offscreen.stopAll()').catch(() => undefined);
   }
 }
 
@@ -417,14 +437,22 @@ async function buildDeviceInventory(window: BrowserWindow): Promise<DeviceInvent
   };
   if (detection.cableA) {
     inventory.cableA = {
-      ...(detection.cableA.playback ? { playback: toDeviceSummary(detection.cableA.playback) } : {}),
-      ...(detection.cableA.recording ? { recording: toDeviceSummary(detection.cableA.recording) } : {}),
+      ...(detection.cableA.playback
+        ? { playback: toDeviceSummary(detection.cableA.playback) }
+        : {}),
+      ...(detection.cableA.recording
+        ? { recording: toDeviceSummary(detection.cableA.recording) }
+        : {}),
     };
   }
   if (detection.cableB) {
     inventory.cableB = {
-      ...(detection.cableB.playback ? { playback: toDeviceSummary(detection.cableB.playback) } : {}),
-      ...(detection.cableB.recording ? { recording: toDeviceSummary(detection.cableB.recording) } : {}),
+      ...(detection.cableB.playback
+        ? { playback: toDeviceSummary(detection.cableB.playback) }
+        : {}),
+      ...(detection.cableB.recording
+        ? { recording: toDeviceSummary(detection.cableB.recording) }
+        : {}),
     };
   }
   return inventory;
@@ -441,9 +469,12 @@ function computeWidgetPosition(
   if (preferred) {
     const onScreen = screen.getAllDisplays().some((d) => {
       const w = d.workArea;
-      return preferred.x >= w.x && preferred.y >= w.y &&
+      return (
+        preferred.x >= w.x &&
+        preferred.y >= w.y &&
         preferred.x + windowWidth <= w.x + w.width &&
-        preferred.y + windowHeight <= w.y + w.height;
+        preferred.y + windowHeight <= w.y + w.height
+      );
     });
     if (onScreen) return preferred;
   }
@@ -454,11 +485,16 @@ function computeWidgetPosition(
   };
 }
 
-function isSetupComplete(configStore: ConfigStore, prefsStore: UserPrefsStore): boolean {
-  // Setup is complete iff API key is stored AND all 4 devices are remembered.
-  const hasKey = configStore.getApiKey() !== undefined;
-  if (!hasKey) return false;
+function isSetupComplete(
+  configStore: ConfigStore,
+  prefsStore: UserPrefsStore,
+  geminiKeyStore: ConfigStore,
+): boolean {
+  // Setup is complete iff the chosen provider's API key is stored AND all 4 devices are remembered.
   const prefs = prefsStore.load();
+  const provider = resolveAssistantPrefs(prefs.assistant).provider;
+  const keyStore = provider === 'gemini' ? geminiKeyStore : configStore;
+  if (keyStore.getApiKey() === undefined) return false;
   const d = prefs.devices;
   return Boolean(d?.mic && d?.toMeet && d?.fromMeet && d?.headset);
 }
@@ -545,8 +581,7 @@ async function createFloatingWidget(prefsStore: UserPrefsStore): Promise<Browser
     const winY = pos[1];
     if (x === undefined || winY === undefined) return;
     // Persist where the bar is, not the grown window's top edge.
-    const y =
-      barExpand?.direction === 'up' ? winY + WIDGET_EXPANDED_HEIGHT - WIDGET_HEIGHT : winY;
+    const y = barExpand?.direction === 'up' ? winY + WIDGET_EXPANDED_HEIGHT - WIDGET_HEIGHT : winY;
     if (moveTimer) clearTimeout(moveTimer);
     moveTimer = setTimeout(() => prefsStore.setWidgetPosition({ x, y }), 300);
   });
@@ -567,12 +602,19 @@ async function createFloatingWidget(prefsStore: UserPrefsStore): Promise<Browser
   return win;
 }
 
-async function createWindows(configStore: ConfigStore, prefsStore: UserPrefsStore): Promise<void> {
+async function createWindows(
+  configStore: ConfigStore,
+  prefsStore: UserPrefsStore,
+  geminiKeyStore: ConfigStore,
+): Promise<void> {
   offscreenWindow = new BrowserWindow({
-    width: 1, height: 1, show: false,
+    width: 1,
+    height: 1,
+    show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/offscreenPreload.cjs'),
-      contextIsolation: true, nodeIntegration: false,
+      contextIsolation: true,
+      nodeIntegration: false,
       // The window is never shown, so Chromium would throttle its timers (1 s, later up to
       // 1 min alignment). Diagnostics measurements, the AudioContext resume watcher and the
       // devicechange debounce all rely on setTimeout firing on time.
@@ -581,7 +623,7 @@ async function createWindows(configStore: ConfigStore, prefsStore: UserPrefsStor
   });
   await offscreenWindow.loadURL(OFFSCREEN_URL);
 
-  if (isSetupComplete(configStore, prefsStore)) {
+  if (isSetupComplete(configStore, prefsStore, geminiKeyStore)) {
     await createFloatingWidget(prefsStore);
   } else {
     await createSetupView();
@@ -666,7 +708,7 @@ async function openSetupAt(hash: string): Promise<void> {
 const openTroubleshooting = (): Promise<void> => openSetupAt('#/settings/troubleshoot');
 /** Assistant settings: a screen that keeps call audio (and STT) running. */
 const openAssistantSettings = (): Promise<void> => openSetupAt('#/settings/transcription');
-const openSettings = (): Promise<void> => openSetupAt('#/settings/general');
+const openSettings = (): Promise<void> => openSetupAt('#/settings/languages');
 
 // Keep working at full speed while another app is in front. Without these, Chromium
 // deprioritises and throttles our renderers (and Windows applies efficiency mode) as soon
@@ -732,6 +774,24 @@ app.whenReady().then(async () => {
     configPath: join(app.getPath('userData'), 'llmkey.bin'),
     envApiKey: undefined,
   });
+  const providerKeyStore = (file: string): ConfigStore =>
+    new ConfigStore({
+      safeStorage: {
+        isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+        encryptString: (s) => safeStorage.encryptString(s),
+        decryptString: (b) => safeStorage.decryptString(b),
+      },
+      fs: {
+        readFile: (p) => (existsSync(p) ? readFileSync(p) : undefined),
+        writeFile: (p, d) => atomicWriteFileSync(p, d),
+        exists: (p) => existsSync(p),
+      },
+      configPath: join(app.getPath('userData'), file),
+      envApiKey: undefined,
+    });
+  const providerKeys = {
+    gemini: providerKeyStore('geminikey.bin'),
+  };
 
   // Live transcript window (M6). Not counted by quitIfNoVisibleWindow: closes with the app.
   const transcriptWin = createTranscriptWindowController({
@@ -745,7 +805,7 @@ app.whenReady().then(async () => {
     },
   });
 
-  await createWindows(configStore, prefsStore);
+  await createWindows(configStore, prefsStore, providerKeys.gemini);
   if (!offscreenWindow) throw new Error('offscreen window not created');
 
   const logsDir = join(app.getPath('userData'), 'logs');
@@ -758,7 +818,7 @@ app.whenReady().then(async () => {
   // this during first-launch (before the bar exists), and the gear-opened
   // SetupView would otherwise show stale "idle" mid-session. Fan out to all
   // alive UI windows; offscreen never subscribes.
-  const broadcast = <T,>(channel: string, payload: T): void => {
+  const broadcast = <T>(channel: string, payload: T): void => {
     for (const win of [floatingWidget, setupView, transcriptWin.get()]) {
       if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
         win.webContents.send(channel, payload);
@@ -766,7 +826,11 @@ app.whenReady().then(async () => {
     }
   };
   // Estimated spend of the paid services since launch (or the last reset in the bar).
-  const usageMeter = new UsageMeter({ onChange: (u) => broadcast(IPC.UsageChanged, u) });
+  const usageMeter = new UsageMeter({
+    onChange: (u) => broadcast(IPC.UsageChanged, u),
+    translateUsdPerMin: () =>
+      translateUsdPerMin(resolveAssistantPrefs(prefsStore.load().assistant).provider),
+  });
   const emitDirectionalState = (s: DirectionalState): void => {
     usageMeter.onTranslateState(s.direction, s.state);
     broadcast(IPC.DirectionalStateChanged, s);
@@ -779,7 +843,11 @@ app.whenReady().then(async () => {
     broadcast(IPC.TranscriptDelta, t);
     assistant.onTranslateDelta(t);
   };
-  const emitLatency = (m: { direction: Direction; averageMs: number; sampleCount: number }): void => {
+  const emitLatency = (m: {
+    direction: Direction;
+    averageMs: number;
+    sampleCount: number;
+  }): void => {
     broadcast(IPC.LatencyMeasured, m);
   };
 
@@ -802,7 +870,7 @@ app.whenReady().then(async () => {
    * the assistant takes languages / TTS devices from here.
    */
   let startingArgs: BidirectionalArgs | undefined;
-  const serialized = <T,>(fn: () => Promise<T>): Promise<T> => {
+  const serialized = <T>(fn: () => Promise<T>): Promise<T> => {
     const p = lifecycle.then(fn, fn);
     lifecycle = p.catch(() => undefined);
     return p;
@@ -1007,6 +1075,7 @@ app.whenReady().then(async () => {
     saveAssistantPrefs: (patch) => prefsStore.setAssistant(patch),
     openAiKey: () => configStore.getApiKey(),
     llmKeyStore,
+    providerKeys,
     audioState,
     serialized,
     broadcast: (channel, payload) => {
@@ -1110,7 +1179,8 @@ app.whenReady().then(async () => {
 
   function needsRecovery(report: HealthReport): boolean {
     return report.issues.some(
-      (i) => i.code === 'device-missing' || i.code === 'device-failed' || i.code === 'audio-suspended',
+      (i) =>
+        i.code === 'device-missing' || i.code === 'device-failed' || i.code === 'audio-suspended',
     );
   }
 
@@ -1224,10 +1294,18 @@ app.whenReady().then(async () => {
 
     const broken = new Set(
       before.issues
-        .filter((i) => i.code === 'device-missing' || i.code === 'device-failed' || i.code === 'audio-suspended')
+        .filter(
+          (i) =>
+            i.code === 'device-missing' ||
+            i.code === 'device-failed' ||
+            i.code === 'audio-suspended',
+        )
         .map((i) => i.role),
     );
-    if (outputsChanged && Date.now() - lastOutputChangeRestartMs >= OUTPUT_CHANGE_RESTART_MIN_GAP_MS) {
+    if (
+      outputsChanged &&
+      Date.now() - lastOutputChangeRestartMs >= OUTPUT_CHANGE_RESTART_MIN_GAP_MS
+    ) {
       const sizeBefore = broken.size;
       for (const r of OUTPUT_ROLES) {
         const id = ids[r];
@@ -1279,9 +1357,12 @@ app.whenReady().then(async () => {
     if (failed === failedDirections.has(s.direction)) return;
     if (failed) failedDirections.add(s.direction);
     else failedDirections.delete(s.direction);
-    logger.info(failed ? 'translation_fallback_passthrough_on' : 'translation_fallback_passthrough_off', {
-      direction: s.direction,
-    });
+    logger.info(
+      failed ? 'translation_fallback_passthrough_on' : 'translation_fallback_passthrough_off',
+      {
+        direction: s.direction,
+      },
+    );
     serialized(async () => {
       if (m === manager) await syncPassthrough();
     }).catch((err: unknown) =>
@@ -1393,102 +1474,123 @@ app.whenReady().then(async () => {
     configStore,
     prefsStore,
     isTrustedSender,
-    onStart: (args) => serialized(async () => {
-      // If a previous session is still running (e.g., user clicked Start twice), tear it
-      // down first so we don't leak resources or double-bind IPC channels.
-      if (manager) {
-        await manager.stop();
-        manager = undefined;
-        activeArgs = undefined;
-        assistant.onTranslateStop();
-      }
-      failedDirections.clear();
-      resetRecoveryLadder();
-      // Until the manager is assigned the assistant sees "translating" with no failed
-      // direction, so STT on pass-* stops before translation opens the devices.
-      starting = true;
-      startingArgs = args;
-      let m: SessionManager;
-      try {
-        await syncAssistant();
-        passthrough.stop();
-        const apiKey = configStore.getApiKey();
-        if (!apiKey) {
-          const message = 'No API key configured';
-          emitDirectionalState({ direction: 'A', state: { kind: 'error', message } });
-          emitDirectionalState({ direction: 'B', state: { kind: 'error', message } });
-          starting = false;
-          startingArgs = undefined;
-          await syncPassthrough();
-          throw new Error(message);
+    onStart: (args) =>
+      serialized(async () => {
+        // A renderer restored from older preferences must never open a legacy call route.
+        const inventory = await buildDeviceInventory(offscreenWindow!);
+        const toCall = inventory.cableA?.playback?.deviceId;
+        const fromCall = inventory.cableB?.recording?.deviceId;
+        if (!toCall || !fromCall)
+          throw new Error(
+            'Virtual cables CABLE-A and CABLE-B are missing. Install VB-CABLE A+B, then re-detect in Settings → Audio and devices.',
+          );
+        if (
+          !inventory.inputs.some((d) => d.deviceId === args.micDeviceId) ||
+          !inventory.outputs.some((d) => d.deviceId === args.headsetDeviceId)
+        ) {
+          throw new Error('Select a connected physical microphone and headset in Audio settings.');
         }
-        const inputTranscriptionModel = assistant.inputTranscriptionModel();
-        const created: SessionManager = new SessionManager({
-          apiKey,
-          sourceLang: args.sourceLang,
-          targetLang: args.targetLang,
-          micDeviceId: args.micDeviceId,
-          toMeetDeviceId: args.toMeetDeviceId,
-          fromMeetDeviceId: args.fromMeetDeviceId,
-          headsetDeviceId: args.headsetDeviceId,
-          offscreen: offscreenBridge,
-          wsFactory,
-          onDirectionalState: (s) => {
-            emitDirectionalState(s);
-            onTranslationState(created, s);
-          },
-          onTranscript: emitTranscript,
-          onLatencyMeasured: emitLatency,
-          onDeviceFailure: ({ direction, side, message }) => {
-            health.reportFailure(DIRECTION_ROLES[direction][side === 'input' ? 0 : 1]!, message);
-          },
-          ...(inputTranscriptionModel ? { inputTranscriptionModel } : {}),
-          onInputTranscriptionRejected: (d) => assistant.onInputTranscriptionRejected(d),
-          logger,
-        });
-        m = created;
-        manager = m;
-      } finally {
-        starting = false;
-      }
-      try {
-        await m.start();
-        activeArgs = args;
-        // Every device just opened fine: failures left over from passthrough (or an
-        // earlier run) are stale, and would otherwise make recovery restart a healthy
-        // direction.
-        for (const r of ['mic', 'toCall', 'fromCall', 'headset'] as const) health.clearFailure(r);
-        syncHealthMode();
-        assistant.onTranslateStart();
-      } catch (err) {
-        // SessionManager already tore both directions down on rejection; stop() here is a
-        // defensive no-op. Wrap it so a secondary failure during cleanup doesn't mask the
-        // original start error.
+        args = { ...args, toMeetDeviceId: toCall, fromMeetDeviceId: fromCall };
+        // If a previous session is still running (e.g., user clicked Start twice), tear it
+        // down first so we don't leak resources or double-bind IPC channels.
+        if (manager) {
+          await manager.stop();
+          manager = undefined;
+          activeArgs = undefined;
+          assistant.onTranslateStop();
+        }
+        failedDirections.clear();
+        resetRecoveryLadder();
+        // Until the manager is assigned the assistant sees "translating" with no failed
+        // direction, so STT on pass-* stops before translation opens the devices.
+        starting = true;
+        startingArgs = args;
+        let m: SessionManager;
         try {
-          await m.stop();
-        } catch (stopErr) {
-          logger.error('session_manager_stop_failed', {
-            message: stopErr instanceof Error ? stopErr.message : String(stopErr),
+          await syncAssistant();
+          passthrough.stop();
+          const provider = assistant.prefs().provider;
+          const apiKey =
+            provider === 'gemini' ? providerKeys.gemini.getApiKey() : configStore.getApiKey();
+          if (!apiKey) {
+            const message =
+              provider === 'gemini' ? 'No Gemini API key configured' : 'No API key configured';
+            emitDirectionalState({ direction: 'A', state: { kind: 'error', message } });
+            emitDirectionalState({ direction: 'B', state: { kind: 'error', message } });
+            starting = false;
+            startingArgs = undefined;
+            await syncPassthrough();
+            throw new Error(message);
+          }
+          const inputTranscriptionModel = assistant.inputTranscriptionModel();
+          const created: SessionManager = new SessionManager({
+            apiKey,
+            provider,
+            sourceLang: args.sourceLang,
+            targetLang: args.targetLang,
+            micDeviceId: args.micDeviceId,
+            toMeetDeviceId: args.toMeetDeviceId,
+            fromMeetDeviceId: args.fromMeetDeviceId,
+            headsetDeviceId: args.headsetDeviceId,
+            offscreen: offscreenBridge,
+            wsFactory,
+            onDirectionalState: (s) => {
+              emitDirectionalState(s);
+              onTranslationState(created, s);
+            },
+            onTranscript: emitTranscript,
+            onLatencyMeasured: emitLatency,
+            onDeviceFailure: ({ direction, side, message }) => {
+              health.reportFailure(DIRECTION_ROLES[direction][side === 'input' ? 0 : 1]!, message);
+            },
+            ...(inputTranscriptionModel ? { inputTranscriptionModel } : {}),
+            onInputTranscriptionRejected: (d) => assistant.onInputTranscriptionRejected(d),
+            logger,
           });
+          m = created;
+          manager = m;
+        } finally {
+          starting = false;
         }
-        manager = undefined;
+        try {
+          await m.start();
+          activeArgs = args;
+          // Every device just opened fine: failures left over from passthrough (or an
+          // earlier run) are stale, and would otherwise make recovery restart a healthy
+          // direction.
+          for (const r of ['mic', 'toCall', 'fromCall', 'headset'] as const) health.clearFailure(r);
+          syncHealthMode();
+          assistant.onTranslateStart();
+        } catch (err) {
+          // SessionManager already tore both directions down on rejection; stop() here is a
+          // defensive no-op. Wrap it so a secondary failure during cleanup doesn't mask the
+          // original start error.
+          try {
+            await m.stop();
+          } catch (stopErr) {
+            logger.error('session_manager_stop_failed', {
+              message: stopErr instanceof Error ? stopErr.message : String(stopErr),
+            });
+          }
+          manager = undefined;
+          assistant.onTranslateStop();
+          await syncPassthrough();
+          throw err;
+        }
+      }),
+    onStop: () =>
+      serialized(async () => {
+        if (manager) {
+          await manager.stop();
+          manager = undefined;
+          activeArgs = undefined;
+        }
+        failedDirections.clear();
+        resetRecoveryLadder();
+        // Finalizes open transcript entries; syncPassthrough() then re-syncs STT.
         assistant.onTranslateStop();
         await syncPassthrough();
-        throw err;
-      }
-    }),
-    onStop: () => serialized(async () => {
-      if (manager) {
-        await manager.stop();
-        manager = undefined;
-        activeArgs = undefined;
-      }
-      failedDirections.clear();
-      resetRecoveryLadder();
-      // Finalizes open transcript entries; syncPassthrough() then re-syncs STT.
-      assistant.onTranslateStop();
-      await syncPassthrough();
-    }),
+      }),
     listDevices: async () => {
       const inventory = await buildDeviceInventory(offscreenWindow!);
       applyDeviceReconcile(inventory);
@@ -1509,10 +1611,25 @@ app.whenReady().then(async () => {
       const locale = resolveLocale(prefsStore);
       const t = createT(getDictionary(locale));
       const menu = Menu.buildFromTemplate([
-        { label: t('menu.transcript'), click: () => { void transcriptWin.open(); } },
+        {
+          label: t('menu.transcript'),
+          click: () => {
+            void transcriptWin.open();
+          },
+        },
         { type: 'separator' },
-        { label: t('menu.settings'), click: () => { void openSettings(); } },
-        { label: t('menu.troubleshoot'), click: () => { void openTroubleshooting(); } },
+        {
+          label: t('menu.settings'),
+          click: () => {
+            void openSettings();
+          },
+        },
+        {
+          label: t('menu.troubleshoot'),
+          click: () => {
+            void openTroubleshooting();
+          },
+        },
         { type: 'separator' },
         { label: t('menu.quit'), accelerator: 'Alt+F4', click: () => app.quit() },
       ]);
@@ -1531,10 +1648,13 @@ app.whenReady().then(async () => {
     },
     resolveLocale: () => resolveLocale(prefsStore),
     testSessionStart: ({ direction, sourceLang, targetLang }) => {
-      const apiKey = configStore.getApiKey();
+      const provider = assistant.prefs().provider;
+      const apiKey =
+        provider === 'gemini' ? providerKeys.gemini.getApiKey() : configStore.getApiKey();
       if (!apiKey) throw new Error('No API key');
       testSessions.start(direction, sourceLang, targetLang, {
         apiKey,
+        provider,
         wsFactory,
         onAudio: (b64) => {
           if (setupView && !setupView.isDestroyed()) {
@@ -1553,52 +1673,57 @@ app.whenReady().then(async () => {
     },
     runLoopback: (deviceId, thresholdRms, timeoutMs) =>
       runLoopback(offscreenWindow!, deviceId, thresholdRms, timeoutMs),
-    runTestPlayback: (direction, deviceId, base64) =>
-      runTestPlayback(direction, deviceId, base64),
+    runTestPlayback: (direction, deviceId, base64) => runTestPlayback(direction, deviceId, base64),
     applyUpdate: async () => {
       updater.quitAndInstall();
     },
     getHealth: () => health.getReport(),
-    runDiagnostics: () => serialized(async () => {
-      // Diagnostics open the same devices as translation and play test tones into the call.
-      if (manager) throw new Error('busy-translating');
-      const win = offscreenWindow;
-      if (!win || win.isDestroyed()) throw new Error('offscreen window unavailable');
-      // STT taps and typed speech use the same devices; the finally below re-syncs STT.
-      diagnosing = true;
-      try {
-        await assistant.stopForDiagnostics();
-        passthrough.stop();
-        syncHealthMode();
-        logger.info('diagnostics_started');
-        const result = await runDiagnostics({
-          hasApiKey: configStore.getApiKey() !== undefined,
-          // Always the SAVED devices: the renderer never chooses what we open.
-          devices: prefsStore.load().devices,
-          inventory: await buildDeviceInventory(win),
-          measureInput: (id, ms) => offscreenBridge.measureInput(id, ms),
-          playTone: (id, ms, hz, gainDb) => offscreenBridge.playTone(id, ms, hz, gainDb),
-          logger,
-        });
-        logger.info('diagnostics_finished', {
-          failed: result.checks.filter((c) => c.status === 'fail').map((c) => c.id),
-          warned: result.checks.filter((c) => c.status === 'warn').map((c) => c.id),
-        });
-        return result;
-      } finally {
-        diagnosing = false;
-        await syncPassthrough();
-      }
-    }),
+    runDiagnostics: () =>
+      serialized(async () => {
+        // Diagnostics open the same devices as translation and play test tones into the call.
+        if (manager) throw new Error('busy-translating');
+        const win = offscreenWindow;
+        if (!win || win.isDestroyed()) throw new Error('offscreen window unavailable');
+        // STT taps and typed speech use the same devices; the finally below re-syncs STT.
+        diagnosing = true;
+        try {
+          await assistant.stopForDiagnostics();
+          passthrough.stop();
+          syncHealthMode();
+          logger.info('diagnostics_started');
+          const result = await runDiagnostics({
+            hasApiKey:
+              (assistant.prefs().provider === 'gemini'
+                ? providerKeys.gemini.getApiKey()
+                : configStore.getApiKey()) !== undefined,
+            // Always the SAVED devices: the renderer never chooses what we open.
+            devices: prefsStore.load().devices,
+            inventory: await buildDeviceInventory(win),
+            measureInput: (id, ms) => offscreenBridge.measureInput(id, ms),
+            playTone: (id, ms, hz, gainDb) => offscreenBridge.playTone(id, ms, hz, gainDb),
+            logger,
+          });
+          logger.info('diagnostics_finished', {
+            failed: result.checks.filter((c) => c.status === 'fail').map((c) => c.id),
+            warned: result.checks.filter((c) => c.status === 'warn').map((c) => c.id),
+          });
+          return result;
+        } finally {
+          diagnosing = false;
+          await syncPassthrough();
+        }
+      }),
     openTroubleshooting: () => openTroubleshooting(),
     onPrefsChanged: (what) => {
       // New device choices: remember their labels right away.
       if (what === 'devices') {
         void serialized(() => reconcileSavedDevices()).catch(() => undefined);
       }
-      void assistant.onPrefsChanged(what).catch((err: unknown) =>
-        logger.warn('assistant_prefs_sync_failed', { what, message: errMessage(err) }),
-      );
+      void assistant
+        .onPrefsChanged(what)
+        .catch((err: unknown) =>
+          logger.warn('assistant_prefs_sync_failed', { what, message: errMessage(err) }),
+        );
     },
   });
 
@@ -1617,10 +1742,15 @@ app.whenReady().then(async () => {
     },
   });
 
-  if (assistant.prefs().transcriptOpenOnLaunch && isSetupComplete(configStore, prefsStore)) {
-    transcriptWin.open().catch((err: unknown) =>
-      logger.warn('transcript_window_open_failed', { message: errMessage(err) }),
-    );
+  if (
+    assistant.prefs().transcriptOpenOnLaunch &&
+    isSetupComplete(configStore, prefsStore, providerKeys.gemini)
+  ) {
+    transcriptWin
+      .open()
+      .catch((err: unknown) =>
+        logger.warn('transcript_window_open_failed', { message: errMessage(err) }),
+      );
   }
 
   // 5-second delay so the auto-update check doesn't compete with first-launch

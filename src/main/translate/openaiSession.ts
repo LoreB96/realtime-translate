@@ -1,5 +1,6 @@
 import type { SessionState } from '../../shared/types';
 import type { LanguageCode } from '../../shared/languages';
+import { OPENAI_TRANSLATE_MODEL } from '../../shared/assistant';
 import { ExponentialBackoff, type BackoffConfig } from '../util/retryPolicy';
 import type { Logger } from '../util/logger';
 
@@ -47,7 +48,7 @@ export interface OpenAISessionConfig {
   inputTranscriptionModel?: string;
 }
 
-const ENDPOINT = 'wss://api.openai.com/v1/realtime/translations?model=gpt-realtime-translate';
+const ENDPOINT = `wss://api.openai.com/v1/realtime/translations?model=${OPENAI_TRANSLATE_MODEL}`;
 const DEFAULT_BACKOFF: BackoffConfig = { baseMs: 1000, maxMs: 30000, maxAttempts: 5 };
 /**
  * Cap on audio buffered while the socket is not open (~60 s @ 50 ms framing). Everything

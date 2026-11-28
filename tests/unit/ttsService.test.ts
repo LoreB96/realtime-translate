@@ -1,10 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
+  GEMINI_TTS_URL,
   IDLE_CLOSE_MS,
   TTS_URL,
   TtsError,
   TtsService,
+  buildGeminiTtsBody,
   buildTtsBody,
+  findAudioBase64,
+  pcmFromAudio,
   type TtsPlaybackSink,
   type TtsServiceDeps,
   type TtsStreamId,
@@ -504,5 +508,107 @@ describe('TtsService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('TtsService with Gemini', () => {
+  const wav = (data: Uint8Array): Uint8Array => {
+    const out = new Uint8Array(44 + data.length);
+    const view = new DataView(out.buffer);
+    out.set(
+      [...'RIFF'].map((c) => c.charCodeAt(0)),
+      0,
+    );
+    view.setUint32(4, 36 + data.length, true);
+    out.set(
+      [...'WAVEfmt '].map((c) => c.charCodeAt(0)),
+      8,
+    );
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, 24000, true);
+    view.setUint32(28, 48000, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    out.set(
+      [...'data'].map((c) => c.charCodeAt(0)),
+      36,
+    );
+    view.setUint32(40, data.length, true);
+    out.set(data, 44);
+    return out;
+  };
+  const jsonResponse = (json: unknown, status = 200): FetchResponseLike => ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: () => Promise.resolve(json),
+    text: () => Promise.resolve(''),
+    body: null,
+  });
+  const gemini = (): Partial<TtsServiceDeps> => ({
+    provider: () => 'gemini',
+    apiKey: () => 'gm-key',
+    prefs: () => ({ voice: 'Charon', model: 'gemini-3.8-flash-tts', monitor: false }),
+  });
+
+  it('posts to the Gemini endpoint and plays the WAV audio data', async () => {
+    vi.useFakeTimers();
+    try {
+      const { svc, fetch, sink } = setup(gemini());
+      const audio = Buffer.from(wav(pcm(100))).toString('base64');
+      fetch.next(() =>
+        Promise.resolve(
+          jsonResponse({
+            steps: [{ type: 'model_output', content: [{ type: 'audio', data: audio }] }],
+          }),
+        ),
+      );
+      const p = svc.speak('Ciao a tutti', 'it');
+      await vi.advanceTimersByTimeAsync(0);
+      const call = fetch.calls[0];
+      expect(call?.url).toBe(GEMINI_TTS_URL);
+      expect(call?.headers['x-goog-api-key']).toBe('gm-key');
+      expect(call?.headers.Authorization).toBeUndefined();
+      expect(call?.body).toEqual(
+        buildGeminiTtsBody('gemini-3.8-flash-tts', 'Charon', 'Ciao a tutti'),
+      );
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await codeOf(p)).toBe('resolved');
+      const bytes = sink.pushes
+        .filter((x) => x.id === 'tts')
+        .reduce((n, x) => n + Buffer.from(x.b64, 'base64').length, 0);
+      expect(bytes).toBe(pcm(100).length);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('needs the Gemini key and reports a rejected key', async () => {
+    const missing = setup({ ...gemini(), apiKey: () => undefined });
+    expect(await codeOf(missing.svc.speak('x', 'it'))).toBe('no-gemini-key');
+    expect(missing.fetch.calls).toHaveLength(0);
+
+    const rejected = setup(gemini());
+    rejected.fetch.next(() => Promise.resolve(jsonResponse({}, 403)));
+    expect(await codeOf(rejected.svc.speak('x', 'it'))).toBe('key-rejected');
+
+    const empty = setup(gemini());
+    empty.fetch.next(() => Promise.resolve(jsonResponse({ steps: [] })));
+    expect(await codeOf(empty.svc.speak('x', 'it'))).toBe('tts-failed');
+  });
+
+  it('finds audio in both response shapes and keeps raw PCM as is', () => {
+    expect(
+      findAudioBase64({
+        candidates: [
+          { content: { parts: [{ inlineData: { mimeType: 'audio/l16', data: 'QUJD' } }] } },
+        ],
+      }),
+    ).toEqual(['QUJD']);
+    expect(findAudioBase64({ steps: [{ content: [{ type: 'text', data: 'no' }] }] })).toEqual([]);
+    const raw = new Uint8Array([1, 2, 3, 4]);
+    expect(pcmFromAudio(raw)).toBe(raw);
+    expect([...pcmFromAudio(wav(raw))]).toEqual([1, 2, 3, 4]);
   });
 });

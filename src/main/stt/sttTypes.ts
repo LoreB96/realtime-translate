@@ -40,7 +40,10 @@ export interface SttEngineFactory {
 export type ActiveSttEngine = Exclude<SttEngine, 'off'>;
 
 /** Engine → passthrough tap mode. M7 adds `local: 'local16k'`. */
-export const TAP_MODE_FOR_ENGINE: Record<ActiveSttEngine, TapMode> = { openai: 'main24k' };
+export const TAP_MODE_FOR_ENGINE: Record<ActiveSttEngine, TapMode> = {
+  openai: 'main24k',
+  gemini: 'main24k',
+};
 
 /** Main-side port to the offscreen passthrough tap. Only SttService calls it. */
 export interface SttTapController {

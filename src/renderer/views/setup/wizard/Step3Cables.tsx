@@ -3,6 +3,7 @@ import { useT } from '../../../../shared/i18n/I18nProvider';
 import { rt } from '../../../ipc/client';
 import { navigate } from '../shared/useHashRoute';
 import { bothCablesPresent } from '../shared/cables';
+import { Banner } from '../shared/controls';
 
 export function Step3Cables({ mode }: { mode?: 'edit' | undefined }): JSX.Element {
   const t = useT();
@@ -36,19 +37,30 @@ export function Step3Cables({ mode }: { mode?: 'edit' | undefined }): JSX.Elemen
   };
 
   const proceed = (): void => {
-    navigate(mode === 'edit' ? { kind: 'settings', section: 'audio' } : { kind: 'wizard', step: 4 });
+    navigate(
+      mode === 'edit' ? { kind: 'settings', section: 'audio' } : { kind: 'wizard', step: 4 },
+    );
   };
   const back = (): void => {
-    navigate(mode === 'edit' ? { kind: 'settings', section: 'audio' } : { kind: 'wizard', step: 2 });
+    navigate(
+      mode === 'edit' ? { kind: 'settings', section: 'audio' } : { kind: 'wizard', step: 2 },
+    );
   };
 
   if (detected === null) {
-    return <div style={{ padding: 32, color: 'var(--text-secondary)' }}>{t('setup.cables.detecting')}</div>;
+    return (
+      <div className="setup-loading" role="status">
+        <span className="spinner" aria-hidden="true" />
+        {t('setup.cables.detecting')}
+      </div>
+    );
   }
 
   return (
     <>
-      <div className="setup-step-meta">{t('setup.stepLabel', { n: 3, total: 6 })} — {t('setup.cables.label')}</div>
+      <div className="setup-step-meta">
+        {t('setup.stepLabel', { n: 3, total: 6 })} — {t('setup.cables.label')}
+      </div>
       {detected ? (
         <>
           <h1 className="setup-heading">{t('setup.cables.detectedHeading')}</h1>
@@ -58,42 +70,56 @@ export function Step3Cables({ mode }: { mode?: 'edit' | undefined }): JSX.Elemen
         <>
           <h1 className="setup-heading">{t('setup.cables.missingHeading')}</h1>
           <p className="setup-sub">{t('setup.cables.missingSub')}</p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ marginRight: 12 }}
-            onClick={(): void => {
-              void rt.openExternalUrl('https://vb-audio.com/Cable/index.htm#DownloadCableAB');
-            }}
-          >
-            {t('setup.cables.downloadButton')}
-          </button>
-          <button className="btn btn-secondary" onClick={(): void => { void onRescan(); }}>
-            {t('setup.cables.rescanButton')}
-          </button>
-          {toast && (
-            <div style={{ marginTop: 16, padding: 10, background: 'rgba(245,158,11,0.1)', color: 'var(--warning)', borderRadius: 6, fontSize: 12 }}>
-              {toast}
+          <div className="stack stack--lg">
+            <div className="btn-group">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={(): void => {
+                  void rt.openExternalUrl('https://vb-audio.com/Cable/index.htm#DownloadCableAB');
+                  setHowToOpen(true);
+                }}
+              >
+                {t('setup.cables.downloadButton')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={(): void => {
+                  void onRescan();
+                }}
+              >
+                {t('setup.cables.rescanButton')}
+              </button>
             </div>
-          )}
+            {toast && (
+              <Banner tone="warning" role="alert">
+                {toast}
+              </Banner>
+            )}
 
-          <details style={{ marginTop: 24 }} open={howToOpen} onToggle={(e): void => setHowToOpen((e.currentTarget as HTMLDetailsElement).open)}>
-            <summary style={{ fontSize: 13, color: 'var(--text-secondary)', cursor: 'pointer' }}>
-              {t('setup.cables.howToToggle')}
-            </summary>
-            <ol style={{ marginTop: 12, paddingLeft: 20, fontSize: 12, color: 'var(--text-tertiary)' }}>
-              <li style={{ marginBottom: 4 }}>{t('setup.cables.installStep1')}</li>
-              <li style={{ marginBottom: 4 }}>{t('setup.cables.installStep2')}</li>
-              <li style={{ marginBottom: 4 }}>{t('setup.cables.installStep3')}</li>
-              <li style={{ marginBottom: 4 }}>{t('setup.cables.installStep4')}</li>
-            </ol>
-          </details>
+            <details
+              className="disclosure"
+              open={howToOpen}
+              onToggle={(e): void => setHowToOpen((e.currentTarget as HTMLDetailsElement).open)}
+            >
+              <summary>{t('setup.cables.howToToggle')}</summary>
+              <ol className="disclosure__body steps-list">
+                <li>{t('setup.cables.installStep1')}</li>
+                <li>{t('setup.cables.installStep2')}</li>
+                <li>{t('setup.cables.installStep3')}</li>
+                <li>{t('setup.cables.installStep4')}</li>
+              </ol>
+            </details>
+          </div>
         </>
       )}
 
       <div className="setup-footer">
-        <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>
-        <button className="btn btn-primary" disabled={!detected} onClick={proceed}>
+        <button type="button" className="btn btn-ghost" onClick={back}>
+          {t('common.back')}
+        </button>
+        <button type="button" className="btn btn-primary" disabled={!detected} onClick={proceed}>
           {mode === 'edit' ? t('common.saveAndBack') : t('common.next')}
         </button>
       </div>

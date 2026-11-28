@@ -30,16 +30,37 @@ describe('parseHashRoute', () => {
     }
   });
 
-  it('opens General for #/settings and unknown sections', () => {
-    expect(parseHashRoute('#/settings')).toEqual<HashRoute>({ kind: 'settings', section: 'general' });
+  it('opens Languages for #/settings and unknown sections', () => {
+    expect(parseHashRoute('#/settings')).toEqual<HashRoute>({
+      kind: 'settings',
+      section: 'languages',
+    });
     expect(parseHashRoute('#/settings/nope')).toEqual<HashRoute>({
       kind: 'settings',
-      section: 'general',
+      section: 'languages',
+    });
+  });
+
+  it('maps the sections of older builds to the ones that replaced them', () => {
+    expect(parseHashRoute('#/settings/general')).toEqual<HashRoute>({
+      kind: 'settings',
+      section: 'languages',
+    });
+    expect(parseHashRoute('#/settings/ai')).toEqual<HashRoute>({
+      kind: 'settings',
+      section: 'models',
+    });
+    expect(parseHashRoute('#/settings/voice')).toEqual<HashRoute>({
+      kind: 'settings',
+      section: 'models',
     });
   });
 
   it('maps the legacy routes into Settings', () => {
-    expect(parseHashRoute('#/review')).toEqual<HashRoute>({ kind: 'settings', section: 'general' });
+    expect(parseHashRoute('#/review')).toEqual<HashRoute>({
+      kind: 'settings',
+      section: 'languages',
+    });
     expect(parseHashRoute('#/assistant')).toEqual<HashRoute>({
       kind: 'settings',
       section: 'transcription',

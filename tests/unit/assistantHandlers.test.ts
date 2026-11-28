@@ -21,6 +21,9 @@ const ASSISTANT_INVOKE_CHANNELS = [
   IPC.LlmKeyGetHint,
   IPC.LlmKeySet,
   IPC.LlmKeyClear,
+  IPC.ProviderKeyGetHint,
+  IPC.ProviderKeySet,
+  IPC.ProviderKeyClear,
   IPC.LlmTest,
   IPC.LlmListModels,
   IPC.SpeakText,
@@ -47,6 +50,9 @@ function makeDeps(trusted: { value: boolean }): AssistantHandlerDeps {
     getLlmKeyHint: vi.fn(() => 'abcd'),
     setLlmKey: vi.fn(),
     clearLlmKey: vi.fn(),
+    getProviderKeyHint: vi.fn(() => 'wxyz'),
+    setProviderKey: vi.fn(async () => undefined),
+    clearProviderKey: vi.fn(async () => undefined),
     testLlm: vi.fn(async () => ({ ok: true as const, ms: 12 })),
     listLlmModels: vi.fn(async () => ({ ok: true as const, models: ['m'] })),
     speakText: vi.fn(() => ({ entryId: 'typed-0000abcd' })),
@@ -58,7 +64,8 @@ function makeDeps(trusted: { value: boolean }): AssistantHandlerDeps {
     getAssistantContext: vi.fn(() => ({
       langs: { user: 'pt' as const, them: 'en' as const },
       translating: false,
-      hasOpenAiKey: true,
+      provider: 'openai' as const,
+      hasProviderKey: true,
       hasToMeetDevice: true,
       setupBusy: false,
     })),
@@ -92,9 +99,24 @@ describe('registerAssistantIpcHandlers', () => {
     registerAssistantIpcHandlers(ipcMain, deps);
   });
 
-  it('registers exactly the 21 assistant invoke channels', () => {
-    expect(ASSISTANT_INVOKE_CHANNELS).toHaveLength(21);
+  it('registers exactly the 24 assistant invoke channels', () => {
+    expect(ASSISTANT_INVOKE_CHANNELS).toHaveLength(24);
     expect([...handlers.keys()].sort()).toEqual([...ASSISTANT_INVOKE_CHANNELS].sort());
+  });
+
+  it('validates and forwards the provider key channels', async () => {
+    expect(() => call(IPC.ProviderKeySet, { provider: 'openai', value: 'k' })).toThrow(
+      'invalid-args',
+    );
+    expect(() => call(IPC.ProviderKeyGetHint, { provider: 'x' })).toThrow('invalid-args');
+    expect(() => call(IPC.ProviderKeyClear, undefined)).toThrow('invalid-args');
+    expect(deps.setProviderKey).not.toHaveBeenCalled();
+    expect(call(IPC.ProviderKeyGetHint, { provider: 'gemini' })).toBe('wxyz');
+    expect(deps.getProviderKeyHint).toHaveBeenCalledWith('gemini');
+    await call(IPC.ProviderKeySet, { provider: 'gemini', value: 'secret' });
+    expect(deps.setProviderKey).toHaveBeenCalledWith('gemini', 'secret');
+    await call(IPC.ProviderKeyClear, { provider: 'gemini' });
+    expect(deps.clearProviderKey).toHaveBeenCalledWith('gemini');
   });
 
   it('rejects an untrusted sender before calling any dep', () => {

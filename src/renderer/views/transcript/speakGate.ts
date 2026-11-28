@@ -9,7 +9,7 @@ export type SpeakBlockReason = 'noKey' | 'noDevice' | 'setupBusy';
 
 /** Why typed speech cannot be sent right now (first match wins), or null when it can. */
 export function speakBlockReason(c: AssistantContext): SpeakBlockReason | null {
-  if (!c.hasOpenAiKey) return 'noKey';
+  if (!c.hasProviderKey) return 'noKey';
   if (!c.hasToMeetDevice) return 'noDevice';
   if (c.setupBusy) return 'setupBusy';
   return null;

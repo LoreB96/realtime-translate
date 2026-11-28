@@ -91,6 +91,9 @@ function setup(opts: SetupOpts = {}) {
   let stored: StoredAssistantPrefs | undefined = opts.stored;
   let key: string | undefined = opts.key;
   let llmKey: string | undefined;
+  const providerKeyValues: Record<'gemini', string | undefined> = {
+    gemini: undefined,
+  };
   let clock = 1_000_000;
 
   const audio: AssistantAudioState = {
@@ -188,6 +191,17 @@ function setup(opts: SetupOpts = {}) {
       },
       clearApiKey: () => {
         llmKey = undefined;
+      },
+    },
+    providerKeys: {
+      gemini: {
+        getApiKey: () => providerKeyValues.gemini,
+        setApiKey: (v) => {
+          providerKeyValues.gemini = v;
+        },
+        clearApiKey: () => {
+          providerKeyValues.gemini = undefined;
+        },
       },
     },
     audioState: () => audio,
@@ -373,15 +387,56 @@ describe('AssistantRuntime prefs and device hooks', () => {
     await s.rt.syncAudio();
     expect(s.h.getSttStatus().errorCode).toBe('no-openai-key');
     expect(s.sockets).toHaveLength(0);
-    expect(s.rt.context().hasOpenAiKey).toBe(false);
+    expect(s.rt.context().hasProviderKey).toBe(false);
 
     s.setKey('sk-new');
     await s.rt.onPrefsChanged('apiKey');
     expect(s.serializedCalls()).toBe(1);
     const ctx = s.of<AssistantContext>(IPC.AssistantContextChanged);
-    expect(ctx[ctx.length - 1]?.hasOpenAiKey).toBe(true);
+    expect(ctx[ctx.length - 1]?.hasProviderKey).toBe(true);
     expect(s.sockets).toHaveLength(1);
     expect(s.h.getSttStatus().state).toBe('listening');
+  });
+
+  it('with the Gemini provider, STT and the context follow the Gemini key', async () => {
+    const s = setup({
+      stored: { sttEngine: 'openai', provider: 'gemini' },
+      key: 'sk-test',
+      audio: { sttStreams: [PASS_BOTH[0]!] },
+    });
+    await s.rt.syncAudio();
+    expect(s.h.getSttStatus().engine).toBe('gemini');
+    expect(s.h.getSttStatus().errorCode).toBe('no-gemini-key');
+    expect(s.rt.context()).toMatchObject({ provider: 'gemini', hasProviderKey: false });
+    expect(s.sockets).toHaveLength(0);
+
+    await s.h.setProviderKey('gemini', 'gemini-key-1234');
+    expect(s.h.getProviderKeyHint('gemini')).toBe('1234');
+    expect(s.rt.context().hasProviderKey).toBe(true);
+    expect(s.sockets).toHaveLength(1);
+    expect(s.sockets[0]?.url).toContain('generativelanguage.googleapis.com');
+    expect(s.taps.filter((t) => t.mode === 'main24k').map((t) => t.opts?.model)).toEqual([
+      'gemini-3.5-transcribe-live',
+    ]);
+    expect(s.h.getSttStatus().state).toBe('listening');
+
+    await s.h.clearProviderKey('gemini');
+    expect(s.h.getProviderKeyHint('gemini')).toBeUndefined();
+    expect(s.rt.context().hasProviderKey).toBe(false);
+  });
+
+  it('switching the provider restarts STT on the other service', async () => {
+    const s = setup({
+      stored: { sttEngine: 'openai' },
+      key: 'sk-test',
+      audio: { sttStreams: [PASS_BOTH[0]!] },
+    });
+    await s.rt.syncAudio();
+    expect(s.h.getSttStatus().engine).toBe('openai');
+    await s.h.setProviderKey('gemini', 'gemini-key-1234');
+    await s.h.setAssistantPrefs({ provider: 'gemini' });
+    expect(s.h.getSttStatus().engine).toBe('gemini');
+    expect(s.sockets.at(-1)?.url).toContain('generativelanguage.googleapis.com');
   });
 
   it("onPrefsChanged('devices') stops the open TTS stream", async () => {

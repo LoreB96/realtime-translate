@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { useT } from '../../../../shared/i18n/I18nProvider';
 
-/** Screenshot walkthrough of Meet's audio settings; `mic`/`speaker` are the exact CABLE names. */
+/** Text walkthrough uses the current endpoint names, including after a driver update. */
 export function MeetGuide({ mic, speaker }: { mic: string; speaker: string }): JSX.Element {
   const t = useT();
   const steps = [
@@ -15,9 +15,6 @@ export function MeetGuide({ mic, speaker }: { mic: string; speaker: string }): J
     <div className="meet-guide">
       {steps.map((s) => (
         <div key={s.n} className="meet-guide__step">
-          {/* Relative path: production loads via file:// where leading "/" resolves
-              against the URL authority (drive root on Windows), not the renderer root. */}
-          <img src={`./setup/meet-step-${s.n}.jpg`} alt={s.text} className="meet-guide__img" />
           <div className="meet-guide__caption">
             <span className="meet-guide__num" aria-hidden="true">{s.n}</span>
             <span>{s.text}</span>

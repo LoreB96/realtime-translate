@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { UsageMeter, USAGE_EMIT_MS } from '@main/usage/usageMeter';
 import {
+  GEMINI_TRANSLATE_USD_PER_MIN,
   PCM24K_BYTES_PER_S,
   TRANSLATE_USD_PER_MIN,
+  translateUsdPerMin,
   formatUsd,
   hourlyEstimates,
   llmPrice,
@@ -64,7 +66,12 @@ describe('UsageMeter', () => {
 
   it('assigns LLM calls by purpose and prices only OpenAI models', () => {
     const { meter } = setup();
-    const base = { baseUrl: 'https://api.openai.com/v1', model: 'gpt-5-mini', promptChars: 0, completionChars: 0 };
+    const base = {
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-5-mini',
+      promptChars: 0,
+      completionChars: 0,
+    };
     meter.addLlm({ ...base, purpose: 'suggest', promptTokens: 1_000_000, completionTokens: 0 });
     meter.addLlm({ ...base, purpose: 'speak', promptTokens: 0, completionTokens: 1_000_000 });
     meter.addLlm({ ...base, purpose: 'their', promptTokens: 1_000_000, completionTokens: 0 });
@@ -147,6 +154,12 @@ describe('pricing helpers', () => {
       paid: true,
       guessed: false,
     });
+    expect(llmPrice('https://api.openai.com/v1', 'gpt-6-luna')).toEqual({
+      in: 0.1,
+      out: 0.5,
+      paid: true,
+      guessed: false,
+    });
     expect(llmPrice('https://api.openai.com/v1', 'gpt-9-ultra').guessed).toBe(true);
     expect(llmPrice('http://127.0.0.1:1234/v1', 'gpt-5').paid).toBe(false);
   });
@@ -168,5 +181,41 @@ describe('pricing helpers', () => {
     expect(formatUsd(0)).toBe('$0.00');
     expect(formatUsd(0.0042)).toBe('$0.004');
     expect(formatUsd(4.08)).toBe('$4.08');
+  });
+});
+
+describe('Gemini pricing', () => {
+  it('bills translation at the rate of the chosen provider', () => {
+    const clock = { now: 1_000_000 };
+    const meter = new UsageMeter({
+      onChange: () => undefined,
+      now: () => clock.now,
+      translateUsdPerMin: () => translateUsdPerMin('gemini'),
+    });
+    meter.onTranslateState('A', { kind: 'active', sinceMs: clock.now });
+    clock.now += 2 * MIN;
+    meter.onTranslateState('A', { kind: 'idle' });
+    expect(meter.snapshot().translate.usd).toBeCloseTo(2 * GEMINI_TRANSLATE_USD_PER_MIN, 6);
+    expect(translateUsdPerMin('openai')).toBe(TRANSLATE_USD_PER_MIN);
+  });
+
+  it('prices Gemini models and estimates per provider', () => {
+    const gemini = 'https://generativelanguage.googleapis.com/v1beta/openai';
+    expect(llmPrice(gemini, 'gemini-3.8-flash')).toEqual({
+      in: 0.75,
+      out: 3.75,
+      paid: true,
+      guessed: false,
+    });
+    expect(llmPrice(gemini, 'gemini-x')).toMatchObject({ paid: true, guessed: true });
+    expect(sttUsdPerMin('gemini-3.5-transcribe-live')).toBe(0.009);
+    const est = hourlyEstimates({
+      provider: 'gemini',
+      sttModel: 'gemini-3.5-transcribe-live',
+      ttsModel: 'gemini-3.8-flash-tts',
+      llmBaseUrl: gemini,
+      llmModel: 'gemini-3.8-flash',
+    });
+    expect(est.translate).toBeCloseTo(2 * GEMINI_TRANSLATE_USD_PER_MIN * 60, 6);
   });
 });

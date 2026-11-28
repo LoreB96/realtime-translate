@@ -1,4 +1,5 @@
 import type { JSX, ReactNode } from 'react';
+import { GEMINI_STT_MODEL, GEMINI_TTS_MODEL, providerLabel } from '../../shared/assistant';
 import { useT } from '../../shared/i18n/I18nProvider';
 import {
   formatUsd,
@@ -92,14 +93,17 @@ export function ControlPanel({
   const { prefs, context, usage, stt, savePrefs, resetUsage } = services;
   if (!prefs) return null;
 
+  const gemini = prefs.provider === 'gemini';
   const est = hourlyEstimates({
-    sttModel: prefs.sttOpenAiModel,
-    ttsModel: prefs.ttsModel,
+    provider: prefs.provider,
+    sttModel: gemini ? GEMINI_STT_MODEL : prefs.sttOpenAiModel,
+    ttsModel: gemini ? GEMINI_TTS_MODEL : prefs.ttsModel,
     llmBaseUrl: prefs.llm.baseUrl,
     llmModel: prefs.llm.model,
   });
   const llmFree = !llmPrice(prefs.llm.baseUrl, prefs.llm.model).paid;
-  const hasKey = context?.hasOpenAiKey ?? true;
+  const hasKey = context?.hasProviderKey ?? true;
+  const noKey = t('panel.noKey', { provider: providerLabel(prefs.provider) });
   const translating = bar.kind !== 'idle' && bar.kind !== 'error';
 
   const u = (k: UsageService): ServiceUsage => usage?.[k] ?? { usd: 0, minutes: 0, calls: 0 };
@@ -141,14 +145,14 @@ export function ControlPanel({
       />
       <Row
         name={t('panel.transcribe.name')}
-        desc={hasKey ? t('panel.transcribe.desc') : t('panel.noKey')}
+        desc={hasKey ? t('panel.transcribe.desc') : noKey}
         active={stt?.state === 'listening' || translating}
         control={
           <Switch
             on={prefs.sttEngine !== 'off'}
             disabled={!hasKey && prefs.sttEngine === 'off'}
             label={t('panel.transcribe.name')}
-            onChange={(v): void => savePrefs({ sttEngine: v ? 'openai' : 'off' })}
+            onChange={(v): void => savePrefs({ sttEngine: v ? prefs.provider : 'off' })}
           />
         }
         spent={u('transcribe').usd}
@@ -182,7 +186,7 @@ export function ControlPanel({
       )}
       <Row
         name={t('panel.voice.name')}
-        desc={hasKey ? t('panel.voice.desc') : t('panel.noKey')}
+        desc={hasKey ? t('panel.voice.desc') : noKey}
         active={false}
         control={
           <button type="button" className="rt-panel__action" onClick={onOpenTranscript}>

@@ -8,8 +8,6 @@
     "close": "Chiudi",
     "yes": "Sì, l'ho sentito",
     "no": "Non ho sentito niente",
-    "skip": "Salta",
-    "quit": "Esci dall'app",
     "copy": "Copia",
     "copied": "Copiato ✓"
   },
@@ -21,9 +19,9 @@
       "settings": "Impostazioni",
       "quit": "Esci",
       "transcribeOff": "Trascrizione spenta: clicca per trascrivere la chiamata quando non traduci",
-      "transcribeOn": "Trascrizione attiva (OpenAI): clicca per spegnerla",
+      "transcribeOn": "Trascrizione attiva ({{provider}}): clicca per spegnerla",
       "transcribeIncluded": "Mentre traduci la trascrizione è già inclusa, senza costi extra",
-      "transcribeNoKey": "Per trascrivere serve la chiave API OpenAI",
+      "transcribeNoKey": "Per trascrivere serve la chiave API {{provider}}",
       "suggestOff": "Suggerimenti di risposta spenti: clicca per attivarli",
       "suggestOn": "Suggerimenti di risposta attivi: clicca per spegnerli",
       "transcript": "Apri la trascrizione (leggi, scrivi e fai parlare, suggerimenti)",
@@ -69,21 +67,21 @@
     },
     "fix": {
       "device-missing": {
-        "mic": "Il microfono non è più collegato. Ricollegalo (o riconnetti le cuffie Bluetooth): l'app si riaggancia da sola. Se ora usi un altro microfono, selezionalo in Impostazioni → Dispositivi.",
+        "mic": "Il microfono non è più collegato. Ricollegalo (o riconnetti le cuffie Bluetooth): l'app si riaggancia da sola. Se ora usi un altro microfono, selezionalo in Impostazioni → Audio e dispositivi.",
         "toCall": "CABLE-A Input (il cavo virtuale che porta la tua voce nella chiamata) è sparito. Reinstalla o riattiva VB-CABLE A+B, riavvia il PC e poi premi Rileva di nuovo in Impostazioni → VB-CABLE A · B.",
         "fromCall": "CABLE-B Output (il cavo virtuale che porta la chiamata nell'app) è sparito. Reinstalla o riattiva VB-CABLE A+B, riavvia il PC e poi premi Rileva di nuovo in Impostazioni → VB-CABLE A · B.",
-        "headset": "Le cuffie o gli altoparlanti non sono più collegati. Ricollegali: l'app si riaggancia da sola. Se ora usi un altro dispositivo, selezionalo in Impostazioni → Dispositivi."
+        "headset": "Le cuffie o gli altoparlanti non sono più collegati. Ricollegali: l'app si riaggancia da sola. Se ora usi un altro dispositivo, selezionalo in Impostazioni → Audio e dispositivi."
       },
       "device-failed": {
         "mic": "L'app non riesce ad aprire il microfono. Chiudi le altre app che potrebbero usarlo e controlla Impostazioni di Windows → Privacy e sicurezza → Microfono (consenti alle app desktop). L'app riprova da sola; se non si riprende, scollega e ricollega il microfono, oppure ferma e riavvia la traduzione se è attiva.",
         "toCall": "L'app non riesce a riprodurre su CABLE-A Input. Nelle impostazioni Audio di Windows controlla che il cavo sia attivo. L'app riprova da sola; se non si riprende, ferma e riavvia la traduzione (se è attiva) oppure riavvia il PC.",
         "fromCall": "L'app non riesce a registrare da CABLE-B Output. Nelle impostazioni Audio di Windows → Registrazione controlla che sia attivo e non usato in modo esclusivo da un'altra app. L'app riprova da sola; se non si riprende, ferma e riavvia la traduzione (se è attiva) oppure riavvia il PC.",
-        "headset": "L'app non riesce a riprodurre sulle cuffie. Controlla che siano accese e collegate (scollegale e ricollegale), oppure selezionale di nuovo in Impostazioni → Dispositivi. L'app riprova da sola; se non si riprende, ferma e riavvia la traduzione se è attiva."
+        "headset": "L'app non riesce a riprodurre sulle cuffie. Controlla che siano accese e collegate (scollegale e ricollegale), oppure selezionale di nuovo in Impostazioni → Audio e dispositivi. L'app riprova da sola; se non si riprende, ferma e riavvia la traduzione se è attiva."
       },
-      "mic-silent": "Da quando è partita la traduzione il microfono ha inviato solo silenzio assoluto: potrebbe essere disattivato. Riattivalo (tasto mute delle cuffie, tasto microfono della tastiera o Impostazioni di Windows → Sistema → Audio → Volume di ingresso) e controlla che sia selezionato il microfono giusto in Impostazioni → Dispositivi. Se semplicemente non hai ancora parlato, ignora l'avviso: sparisce appena parli.",
+      "mic-silent": "Da quando è partita la traduzione il microfono ha inviato solo silenzio assoluto: potrebbe essere disattivato. Riattivalo (tasto mute delle cuffie, tasto microfono della tastiera o Impostazioni di Windows → Sistema → Audio → Volume di ingresso) e controlla che sia selezionato il microfono giusto in Impostazioni → Audio e dispositivi. Se semplicemente non hai ancora parlato, ignora l'avviso: sparisce appena parli.",
       "call-silent": "Da quando è partita la traduzione non è arrivato nulla dall'app di chiamata. Nelle impostazioni audio di Meet, Teams o Zoom imposta Altoparlanti su \"{{speaker}}\". Controlla anche che la scheda della riunione non sia silenziata. Se l'altra persona non ha ancora parlato, l'avviso sparisce appena parla.",
       "audio-suspended": "Windows ha messo in pausa l'audio dell'app (spesso dopo la sospensione o un cambio di dispositivo). L'app prova a riprenderlo da sola; se non ci riesce, ferma e riavvia la traduzione (se è attiva) oppure chiudi e riapri l'app.",
-      "mic-quiet": "La tua voce arriva all'app, ma troppo bassa per essere tradotta. Alza il volume di ingresso del microfono in Impostazioni di Windows → Sistema → Audio → Input (70–100%), avvicinati al microfono e controlla che in Impostazioni → Dispositivi sia selezionato il microfono giusto.",
+      "mic-quiet": "La tua voce arriva all'app, ma troppo bassa per essere tradotta. Alza il volume di ingresso del microfono in Impostazioni di Windows → Sistema → Audio → Input (70–100%), avvicinati al microfono e controlla che in Impostazioni → Audio e dispositivi sia selezionato il microfono giusto.",
       "call-quiet": "L'audio della chiamata arriva all'app, ma troppo basso per essere tradotto. Porta al 100% il volume dell'app di chiamata (e Chrome/Edge o l'app di chiamata nel Mixer volume di Windows) e il livello di CABLE-B Input in Impostazioni Audio di Windows → Riproduzione → Proprietà → Livelli."
     }
   },
@@ -106,18 +104,17 @@
       "start": "Inizia →"
     },
     "key": {
-      "label": "Chiave OpenAI",
+      "label": "Chiave API",
       "heading": "La tua chiave OpenAI",
       "sub": "Ogni utente usa la propria chiave. Costo: circa 0,30 $ ogni 5 minuti di conversazione.",
-      "placeholder": "sk-proj-...",
       "invalidPrefix": "La chiave deve iniziare con 'sk-'",
-      "savedHint": "Salvata: ●●●●{{last4}}",
-      "signupLink": "Non ho una chiave — portami alla registrazione OpenAI",
       "howToToggle": "Come ottengo una chiave?",
       "saveError": "Impossibile salvare la chiave: {{message}}",
       "howToStep1": "Crea un account su platform.openai.com",
       "howToStep2": "Configura la fatturazione (Settings → Billing)",
-      "howToStep3": "Crea una API key (API Keys → Create new secret key)"
+      "howToStep3": "Crea una API key (API Keys → Create new secret key)",
+      "headingGemini": "La tua chiave Gemini",
+      "subGemini": "Crea una chiave su Google AI Studio e incollala qui: viene salvata cifrata su questo PC."
     },
     "cables": {
       "label": "Cavi virtuali",
@@ -171,7 +168,7 @@
     "test": {
       "label": "Prova la traduzione",
       "heading": "Prova la traduzione",
-      "sub": "Verifichiamo che tutto funzioni con 2 brevi chiamate a OpenAI (circa 0,10 $ in totale). Puoi saltare se preferisci.",
+      "sub": "Verifichiamo che tutto funzioni con 2 brevi chiamate al fornitore scelto (pochi centesimi in totale). Puoi saltare se preferisci.",
       "directionA": "Direzione A (PT → EN)",
       "directionAExplain": "L'app pronuncerà una frase in portoghese, la tradurrà in inglese e verificherà che il cavo la riceva.",
       "directionB": "Direzione B (EN → PT)",
@@ -185,42 +182,11 @@
       "skip": "Salta e apri la barra",
       "finish": "Termina la configurazione →",
       "cableANotDetected": "Lato di registrazione di CABLE-A non rilevato",
-      "noAudioOnCableA": "Nessun audio rilevato su CABLE-A Output",
-      "openaiNoAudio": "OpenAI non ha restituito audio tradotto. Controlla chiave/credito e la lingua di partenza.",
+      "openaiNoAudio": "Il servizio non ha restituito audio tradotto. Controlla chiave/credito e la lingua di partenza.",
       "noLoopbackDespiteAudio": "L'audio è stato inviato ma non è tornato attraverso CABLE-A. Verifica che 'Uscita verso la chiamata' sia impostata su CABLE-A Input.",
       "confirmHeardPt": "Hai sentito una frase in portoghese nelle cuffie?",
-      "userNoAudio": "Audio non confermato dall'utente"
-    }
-  },
-  "review": {
-    "heading": "Impostazioni",
-    "sub": "È tutto configurato. Modifica ciò che serve — cliccando 'Modifica' si apre il passo corrispondente della configurazione guidata.",
-    "section": {
-      "key": "Chiave API OpenAI",
-      "keyValue": "●●●●{{last4}} · safeStorage",
-      "keyMissing": "Non configurata",
-      "cables": "VB-CABLE A · B",
-      "cablesOk": "Rilevati — pronti a instradare l'audio",
-      "cablesMissing": "Non rilevati — installali e rileva di nuovo",
-      "languages": "Lingue",
-      "devices": "Dispositivi",
-      "devicesValue": "Microfono: {{mic}} · Uscita verso la chiamata: {{toMeet}} · Acquisizione dalla chiamata: {{fromMeet}} · Cuffie: {{headset}}",
-      "meet": "Configura l'app di chiamata",
-      "meetValue": "Microfono = CABLE-A Output · Altoparlanti = CABLE-B Input · non possiamo verificarlo automaticamente — esegui il controllo audio",
-      "edit": "Modifica",
-      "rescan": "Rileva di nuovo",
-      "viewGuide": "Vedi guida",
-      "troubleshoot": "Risoluzione problemi e controllo audio",
-      "troubleshootOk": "Controllo audio e guide passo passo per Meet, Teams, Zoom e Windows",
-      "troubleshootIssues": "Problemi rilevati: {{n}} — apri per vedere come risolverli",
-      "open": "Apri",
-      "assistant": "Assistente: trascrizione, IA, voce",
-      "assistantValue": "Trascrizione: {{stt}} · IA: {{llm}}"
-    },
-    "footer": {
-      "test": "Prova la traduzione",
-      "quit": "Esci dall'app",
-      "close": "Chiudi"
+      "userNoAudio": "Audio non confermato dall'utente",
+      "again": "Riprova"
     }
   },
   "trouble": {
@@ -249,24 +215,24 @@
     },
     "diag": {
       "api-key": {
-        "title": "Chiave OpenAI salvata",
-        "fix": "Non c'è nessuna chiave OpenAI salvata. Apri Impostazioni → Chiave API OpenAI e incolla la tua chiave (inizia con sk-)."
+        "title": "Chiave API salvata",
+        "fix": "Non c'è nessuna chiave salvata per il fornitore scelto. Apri Impostazioni → Fornitore e chiavi API e incolla la tua chiave."
       },
       "devices-saved": {
         "title": "Dispositivi selezionati",
-        "fix": "Non tutti e quattro i dispositivi sono selezionati. Apri Impostazioni → Dispositivi e scegli microfono, uscita verso la chiamata, acquisizione dalla chiamata e cuffie."
+        "fix": "Non tutti e quattro i dispositivi sono selezionati. Apri Impostazioni → Audio e dispositivi e scegli microfono, uscita verso la chiamata, acquisizione dalla chiamata e cuffie."
       },
       "mic-present": {
         "title": "Microfono collegato",
-        "fix": "Il microfono selezionato non è collegato. Collegalo, oppure scegline un altro in Impostazioni → Dispositivi."
+        "fix": "Il microfono selezionato non è collegato. Collegalo, oppure scegline un altro in Impostazioni → Audio e dispositivi."
       },
       "mic-signal": {
         "title": "La tua voce arriva all'app",
-        "fix": "Il microfono è muto o troppo basso per la traduzione. Parla durante il controllo, riattiva il microfono, alza il volume di ingresso in Impostazioni di Windows → Sistema → Audio → Input (70–100%) e controlla che in Impostazioni → Dispositivi sia selezionato il microfono giusto."
+        "fix": "Il microfono è muto o troppo basso per la traduzione. Parla durante il controllo, riattiva il microfono, alza il volume di ingresso in Impostazioni di Windows → Sistema → Audio → Input (70–100%) e controlla che in Impostazioni → Audio e dispositivi sia selezionato il microfono giusto."
       },
       "to-call-present": {
         "title": "CABLE-A Input presente",
-        "fix": "CABLE-A Input non è stato trovato. Installa VB-CABLE A+B, riavvia il PC e scegli CABLE-A Input come 'Uscita verso la chiamata' in Impostazioni → Dispositivi."
+        "fix": "CABLE-A Input non è stato trovato. Installa VB-CABLE A+B, riavvia il PC e scegli CABLE-A Input come 'Uscita verso la chiamata' in Impostazioni → Audio e dispositivi."
       },
       "cable-a-loopback": {
         "title": "CABLE-A porta la tua voce nella chiamata",
@@ -274,7 +240,7 @@
       },
       "from-call-present": {
         "title": "CABLE-B Output presente",
-        "fix": "CABLE-B Output non è stato trovato. Installa VB-CABLE A+B, riavvia il PC e scegli CABLE-B Output come 'Acquisizione dalla chiamata' in Impostazioni → Dispositivi."
+        "fix": "CABLE-B Output non è stato trovato. Installa VB-CABLE A+B, riavvia il PC e scegli CABLE-B Output come 'Acquisizione dalla chiamata' in Impostazioni → Audio e dispositivi."
       },
       "call-signal": {
         "title": "Arriva il suono dall'app di chiamata",
@@ -282,11 +248,11 @@
       },
       "headset-present": {
         "title": "Cuffie collegate",
-        "fix": "Le cuffie selezionate non sono collegate. Collegale o accendile, oppure scegline altre in Impostazioni → Dispositivi."
+        "fix": "Le cuffie selezionate non sono collegate. Collegale o accendile, oppure scegline altre in Impostazioni → Audio e dispositivi."
       },
       "headset-tone": {
         "title": "Tono di prova nelle cuffie",
-        "fix": "Non è stato possibile riprodurre il tono di prova nelle cuffie. Controlla che siano accese e collegate, alza il volume e selezionale di nuovo in Impostazioni → Dispositivi."
+        "fix": "Non è stato possibile riprodurre il tono di prova nelle cuffie. Controlla che siano accese e collegate, alza il volume e selezionale di nuovo in Impostazioni → Audio e dispositivi."
       }
     },
     "live": {
@@ -372,12 +338,13 @@
       "sttOpenai": "Audio diretto — trascrizione con OpenAI",
       "off": "La trascrizione è spenta quando non stai traducendo",
       "error": "Problema con la trascrizione — controlla le impostazioni dell'Assistente",
-      "retry": "Riprova"
+      "retry": "Riprova",
+      "sttGemini": "Audio diretto — trascrizione con Gemini"
     },
     "cta": {
       "title": "Attiva la trascrizione per seguire la chiamata anche quando non stai traducendo.",
-      "openai": "Trascrivi con OpenAI",
-      "hint": "Circa 0,003 $ al minuto di parlato; il silenzio non viene inviato."
+      "hint": "Si paga solo il parlato: il silenzio non viene inviato.",
+      "start": "Trascrivi con {{provider}}"
     },
     "speaker": {
       "me": "Io",
@@ -413,7 +380,7 @@
       "stop": "Ferma",
       "translate": "Traduci in {{lang}} prima di pronunciare",
       "charCount": "{{n}}/{{max}}",
-      "noKey": "Per far parlare il testo scritto serve una chiave API OpenAI.",
+      "noKey": "Per far parlare il testo scritto serve una chiave API {{provider}}.",
       "noDevice": "Prima scegli il dispositivo “Uscita verso la chiamata” nelle Impostazioni.",
       "setupBusy": "Chiudi le schermate di configurazione per parlare nella chiamata."
     },
@@ -433,19 +400,13 @@
     }
   },
   "assistant": {
-    "heading": "Assistente",
-    "sub": "Trascrizione live, testo pronunciato e risposte suggerite.",
     "stt": {
-      "title": "Trascrizione live",
       "engine": "Trascrizione quando non stai traducendo",
-      "off": "Spenta",
-      "openai": "OpenAI (cloud)",
-      "openaiModel": "Modello OpenAI",
       "costOpenai": "Addebitata a minuto di parlato; il silenzio non viene inviato.",
       "inputTranscript": "Trascrivi anche il parlato originale durante la traduzione",
       "inputTranscriptHint": "Può costare circa 0,017 $ in più al minuto per ciascuna direzione. Vale dal prossimo Avvio.",
       "theirSpeech": "Traduci quello che dice l'altra persona quando non stai traducendo",
-      "theirSpeechHint": "Usa il modello IA qui sotto, una breve richiesta per frase.",
+      "theirSpeechHint": "Usa il modello Testo e suggerimenti (vedi Modelli), una breve richiesta per frase.",
       "openOnLaunch": "Apri la finestra della trascrizione all'avvio dell'app",
       "openNow": "Apri trascrizione",
       "retry": "Riprova",
@@ -453,47 +414,38 @@
         "off": "Spenta",
         "listening": "In ascolto",
         "error": "Errore"
-      }
+      },
+      "costGemini": "Gemini: circa 0,009 $ al minuto di parlato; il silenzio non viene inviato."
     },
     "llm": {
-      "title": "Modello IA",
-      "preset": "Fornitore",
       "openai": "OpenAI",
       "ollama": "Ollama",
       "lmstudio": "LM Studio",
       "custom": "Personalizzato",
       "baseUrl": "Indirizzo del server (URL base)",
-      "model": "Modello",
       "loadModels": "Carica modelli",
       "modelsEmpty": "Il server non ha restituito nessun modello.",
       "modelsFailed": "Impossibile caricare l'elenco dei modelli.",
       "reasoning": "Livello di ragionamento",
       "reasoningDefault": "Predefinito del server",
       "reasoningHint": "Lascia “Predefinito del server” se il tuo modello non lo supporta.",
-      "apiKey": "Chiave API (facoltativa)",
-      "apiKeyHint": "Salvata cifrata su questo PC. La tua chiave OpenAI non viene mai inviata ad altri server.",
-      "apiKeySaved": "Chiave salvata ●●●●{{last4}}",
-      "apiKeySave": "Salva chiave",
-      "apiKeyClear": "Rimuovi chiave",
-      "openaiKeyUsed": "Usa la tua chiave API OpenAI.",
       "test": "Prova connessione",
       "testOk": "Connesso — {{ms}} ms",
       "hintOllama": "Ollama è in esecuzione? Avvialo, poi esegui “ollama pull {{model}}”.",
       "cost": "OpenAI: circa 0,001–0,004 $ per suggerimento. I modelli locali sono gratuiti.",
-      "insecureWarn": "Questo indirizzo non è cifrato: le trascrizioni viaggerebbero in rete in chiaro."
+      "insecureWarn": "Questo indirizzo non è cifrato: le trascrizioni viaggerebbero in rete in chiaro.",
+      "gemini": "Gemini"
     },
     "tts": {
-      "title": "Voce per i messaggi scritti",
-      "voice": "Voce",
       "monitor": "Riproduci anche nelle mie cuffie",
       "monitorWarn": "Solo con le cuffie — con gli altoparlanti il microfono lo riprende e la chiamata lo sente due volte.",
-      "cost": "Usa la sintesi vocale di OpenAI: un messaggio breve costa una frazione di centesimo."
+      "cost": "Usa la sintesi vocale di OpenAI: un messaggio breve costa una frazione di centesimo.",
+      "costGemini": "Usa la sintesi vocale di Gemini: un messaggio breve costa una frazione di centesimo."
     },
     "suggest": {
-      "title": "Risposte suggerite",
       "enabled": "Mostra risposte suggerite",
       "auto": "Suggerisci automaticamente quando l'altra persona finisce di parlare",
-      "hint": "Usa il modello IA qui sopra, a cui viene inviata la trascrizione recente."
+      "hint": "Usa il modello Testo e suggerimenti (vedi Modelli), a cui viene inviata la trascrizione recente."
     },
     "errors": {
       "no-openai-key": "Serve una chiave API OpenAI.",
@@ -509,7 +461,9 @@
       "stt-failed": "Errore del servizio di trascrizione.",
       "input-transcript-unsupported": "Il servizio di traduzione non ha accettato la trascrizione del parlato originale. La traduzione continua normalmente.",
       "rate-limited": "Troppe richieste — aspetta un momento e riprova.",
-      "unknown": "Qualcosa è andato storto."
+      "unknown": "Qualcosa è andato storto.",
+      "no-gemini-key": "Serve una chiave API Gemini (Impostazioni → Fornitore e chiavi API).",
+      "key-rejected": "Il servizio ha rifiutato la chiave API: controlla che sia giusta (Impostazioni → Fornitore e chiavi API)."
     }
   },
   "panel": {
@@ -528,7 +482,7 @@
     "perMin": "~{{usd}} al minuto parlato",
     "minutes": "{{n}} min",
     "calls": "{{n}} richieste",
-    "noKey": "Serve la chiave OpenAI",
+    "noKey": "Serve la chiave {{provider}}",
     "localModel": "modello locale",
     "translate": {
       "name": "Traduzione",
@@ -553,55 +507,113 @@
   },
   "settings": {
     "title": "Impostazioni",
-    "close": "Chiudi",
     "wizard": "Rifai la configurazione guidata",
+    "attention": "Richiede attenzione",
     "group": {
-      "call": "Chiamata",
-      "assistant": "Assistente",
+      "general": "Generale",
+      "ai": "Servizi IA",
       "help": "Aiuto"
     },
     "nav": {
-      "general": "Generale",
+      "languages": "Lingue",
       "audio": "Audio e dispositivi",
       "test": "Prova la traduzione",
+      "keys": "Fornitore e chiavi API",
+      "models": "Modelli",
       "transcription": "Trascrizione",
-      "ai": "Modello IA",
-      "voice": "Voce",
-      "suggestions": "Suggerimenti",
+      "suggestions": "Suggerimenti e voce",
       "troubleshoot": "Problemi audio"
     },
     "sub": {
-      "general": "Lingue della chiamata e chiave OpenAI.",
+      "languages": "Le lingue della chiamata e di questa app.",
       "audio": "Cavi virtuali, dispositivi e configurazione dell'app di chiamata.",
-      "test": "Verifica che entrambe le direzioni funzionino.",
+      "test": "Verifica che entrambe le direzioni funzionino, con due brevi frasi di prova.",
+      "keys": "Chi fornisce traduzione, trascrizione e voce, e le chiavi per usarli.",
+      "models": "Il modello usato da ciascun servizio.",
       "transcription": "Testo dal vivo della chiamata.",
-      "ai": "Il modello che traduce i messaggi scritti e propone le risposte.",
-      "voice": "La voce (maschile) dei messaggi scritti e dei suggerimenti.",
-      "suggestions": "Risposte proposte dall'IA mentre parli.",
+      "suggestions": "Risposte proposte dall'IA mentre parli e riproduzione dei messaggi scritti.",
       "troubleshoot": "Controllo audio automatico e guide passo passo."
     },
-    "general": {
-      "languages": "Lingue",
+    "languages": {
+      "call": "Lingue della chiamata",
+      "callDesc": "La tua voce viene tradotta nella sua lingua e la sua nella tua.",
       "you": "Tu parli",
       "them": "L'altra persona parla",
-      "languagesHint": "La tua voce viene tradotta nella sua lingua e la sua nella tua.",
-      "key": "Chiave API OpenAI",
-      "keySaved": "Salvata: ●●●●{{last4}}",
-      "keyMissing": "Nessuna chiave salvata",
-      "keyReplace": "Sostituisci",
-      "keyHint": "Serve per traduzione, trascrizione e voce (e per l'IA se usi il modello OpenAI)."
+      "ui": "Lingua dell'app",
+      "uiLabel": "Menu e finestre",
+      "uiHint": "La finestra si ricarica dopo la modifica."
     },
     "audio": {
       "liveNote": "Mentre questa sezione è aperta l'audio della chiamata è in pausa: riparte con i dispositivi scelti appena passi a un'altra sezione.",
       "cables": "VB-CABLE A · B",
+      "cablesDesc": "I due cavi virtuali che portano l'audio tra questa app e la chiamata.",
+      "cablesOk": "Rilevati",
+      "cablesMissing": "Non rilevati",
+      "rescan": "Rileva di nuovo",
       "devices": "Dispositivi",
+      "devicesDesc": "Dove l'app ascolta e dove riproduce.",
       "callApp": "App di chiamata (Meet, Teams, Zoom)",
+      "callAppDesc": "Scegli questi due dispositivi nelle impostazioni audio della tua app di chiamata.",
       "showGuide": "Mostra la guida",
       "hideGuide": "Nascondi la guida"
     },
-    "voice": {
-      "typed": "Voce dei messaggi scritti e dei suggerimenti",
+    "keys": {
+      "provider": "Fornitore dei servizi",
+      "providerDesc": "Traduzione dal vivo, trascrizione e voce usano il fornitore scelto. La traduzione cambia dal prossimo Avvio.",
+      "openai": "OpenAI",
+      "openaiDesc": "Traduzione, trascrizione e voce con i modelli OpenAI.",
+      "openaiHint": "Serve con il fornitore OpenAI e per il modello di testo OpenAI.",
+      "openaiLink": "Crea una chiave OpenAI",
+      "gemini": "Google Gemini",
+      "geminiDesc": "Traduzione, trascrizione e voce con i modelli Google Gemini.",
+      "geminiHint": "Serve con il fornitore Gemini e per il modello di testo Gemini.",
+      "geminiLink": "Crea una chiave su Google AI Studio",
+      "custom": "Server IA locale o personalizzato",
+      "customHint": "Facoltativa: solo se il server del modello di testo la richiede (Ollama e LM Studio di solito no).",
+      "title": "Chiavi API",
+      "desc": "Salvate cifrate su questo PC. Ogni chiave viene inviata solo al proprio servizio.",
+      "inUse": "In uso",
+      "saved": "Salvata ●●●●{{last4}}",
+      "missing": "Mancante",
+      "notSet": "Non impostata",
+      "replace": "Sostituisci",
+      "remove": "Rimuovi",
+      "placeholder": "Incolla qui la chiave"
+    },
+    "models": {
+      "translate": "Traduzione dal vivo",
+      "translateDesc": "Traduce in tempo reale la tua voce e quella dell'altra persona durante la chiamata.",
+      "transcribe": "Trascrizione",
+      "transcribeDesc": "Trasforma la chiamata in testo quando non stai traducendo.",
+      "llm": "Testo e suggerimenti",
+      "llmDesc": "Traduce i messaggi scritti e propone le risposte. Può funzionare anche sul tuo PC.",
+      "voice": "Voce dei messaggi",
+      "voiceDesc": "Pronuncia nella chiamata i messaggi scritti e i suggerimenti.",
+      "voiceName": "Voce",
+      "model": "Modello",
+      "fixed": "Deciso dal fornitore ({{provider}}). Si cambia in Fornitore e chiavi API.",
+      "service": "Servizio",
+      "key": "Chiave API",
+      "keyOpenai": "Usa la tua chiave OpenAI.",
+      "keyGemini": "Usa la tua chiave Gemini.",
+      "keyCustom": "Usa la chiave del server locale o personalizzato, se l'hai impostata.",
+      "manageKeys": "Gestisci chiavi",
+      "connection": "Connessione",
+      "advanced": "Avanzate",
       "recommended": "consigliata"
+    },
+    "transcription": {
+      "live": "Trascrizione dal vivo",
+      "liveDesc": "Il testo di ciò che viene detto, nella finestra della trascrizione.",
+      "engineHint": "Usa il modello di trascrizione di {{provider}} (vedi Modelli).",
+      "window": "Finestra della trascrizione",
+      "windowDesc": "Mostra il testo dal vivo, i messaggi scritti e i suggerimenti.",
+      "openNowLabel": "Apri ora la finestra"
+    },
+    "suggestions": {
+      "replies": "Risposte suggerite",
+      "voice": "Messaggi scritti",
+      "voiceDesc": "I messaggi scritti e i suggerimenti vengono pronunciati nella chiamata con la voce scelta in Modelli."
     }
   }
 }

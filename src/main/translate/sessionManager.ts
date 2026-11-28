@@ -1,12 +1,15 @@
-import type { OffscreenController } from './audioPipeline';
+import type { OffscreenController, SessionLike } from './audioPipeline';
 import { AudioDeviceError, AudioPipeline } from './audioPipeline';
-import { OpenAISession, type WebSocketFactory } from './openaiSession';
+import { GeminiSession } from './geminiSession';
+import { OpenAISession, type SessionEvents, type WebSocketFactory } from './openaiSession';
+import type { CloudProvider } from '../../shared/assistant';
 import type { Direction, SessionState } from '../../shared/types';
 import type { LanguageCode } from '../../shared/languages';
 import type { Logger } from '../util/logger';
 
 export interface SessionManagerConfig {
   apiKey: string;
+  provider?: CloudProvider;
   sourceLang: LanguageCode;
   targetLang: LanguageCode;
   micDeviceId: string;
@@ -32,7 +35,7 @@ export interface SessionManagerConfig {
 }
 
 interface DirectionContext {
-  session: OpenAISession;
+  session: SessionLike;
   pipeline: AudioPipeline;
 }
 
@@ -147,30 +150,41 @@ export class SessionManager {
     // it would break audio routing silently (closure would capture undefined).
     // eslint-disable-next-line prefer-const
     let pipelineRef: AudioPipeline | undefined;
-    const session = new OpenAISession({
-      apiKey: this.cfg.apiKey,
-      sourceLang: source,
-      targetLang: target,
-      events: {
-        onState: (s) => this.cfg.onDirectionalState({ direction, state: s }),
-        onAudio: (b64) => pipelineRef?.handleSessionAudio(b64),
-        onTranscript: (t) =>
-          this.cfg.onTranscript({ direction, kind: t.kind, text: t.text }),
-        onLatencyMeasured: (m) =>
-          this.cfg.onLatencyMeasured({ direction, ...m }),
-        ...(this.cfg.onInputTranscriptionRejected
-          ? {
-              onInputTranscriptionRejected: () =>
-                this.cfg.onInputTranscriptionRejected?.(direction),
-            }
-          : {}),
-      },
-      wsFactory: this.cfg.wsFactory,
-      ...(this.cfg.logger ? { logger: this.cfg.logger } : {}),
-      ...(this.cfg.inputTranscriptionModel
-        ? { inputTranscriptionModel: this.cfg.inputTranscriptionModel }
+    const events: SessionEvents = {
+      onState: (s) => this.cfg.onDirectionalState({ direction, state: s }),
+      onAudio: (b64) => pipelineRef?.handleSessionAudio(b64),
+      onTranscript: (t) =>
+        this.cfg.onTranscript({ direction, kind: t.kind, text: t.text }),
+      onLatencyMeasured: (m) =>
+        this.cfg.onLatencyMeasured({ direction, ...m }),
+      ...(this.cfg.onInputTranscriptionRejected
+        ? {
+            onInputTranscriptionRejected: () =>
+              this.cfg.onInputTranscriptionRejected?.(direction),
+          }
         : {}),
-    });
+    };
+    const session: SessionLike =
+      this.cfg.provider === 'gemini'
+        ? new GeminiSession({
+            apiKey: this.cfg.apiKey,
+            targetLang: target,
+            events,
+            wsFactory: this.cfg.wsFactory,
+            inputTranscription: this.cfg.inputTranscriptionModel !== undefined,
+            ...(this.cfg.logger ? { logger: this.cfg.logger } : {}),
+          })
+        : new OpenAISession({
+            apiKey: this.cfg.apiKey,
+            sourceLang: source,
+            targetLang: target,
+            events,
+            wsFactory: this.cfg.wsFactory,
+            ...(this.cfg.logger ? { logger: this.cfg.logger } : {}),
+            ...(this.cfg.inputTranscriptionModel
+              ? { inputTranscriptionModel: this.cfg.inputTranscriptionModel }
+              : {}),
+          });
     const pipeline = new AudioPipeline({
       streamId: direction,
       offscreen: this.cfg.offscreen,

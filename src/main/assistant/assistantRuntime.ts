@@ -7,6 +7,8 @@
  */
 import { IPC } from '../../shared/events';
 import {
+  GEMINI_STT_MODEL,
+  GEMINI_TTS_MODEL,
   isOpenAiHost,
   MAX_TTS_INPUT_CHARS,
   resolveAssistantPrefs,
@@ -15,6 +17,8 @@ import {
   type AssistantErrorCode,
   type AssistantPrefs,
   type AssistantPrefsPatch,
+  type ProviderKeyId,
+  type SttEngine,
   type StoredAssistantPrefs,
   type TranscriptEntry,
 } from '../../shared/assistant';
@@ -28,6 +32,7 @@ import { LlmClient, type CompleteOpts, type LlmUsage } from '../llm/llmClient';
 import { LlmError, isAbortError } from '../llm/llmErrors';
 import { TEST_MAX_TOKENS, translateWith } from '../llm/prompts';
 import { SuggestionService } from '../llm/suggestionService';
+import { createGeminiSttFactory } from '../stt/geminiRealtimeStt';
 import { createOpenAiSttFactory } from '../stt/openaiRealtimeStt';
 import { sttSegmentToEntry } from '../stt/sttEntry';
 import { SttService } from '../stt/sttService';
@@ -111,6 +116,7 @@ export interface AssistantRuntimeDeps {
   saveAssistantPrefs: (patch: AssistantPrefsPatch) => AssistantPrefs;
   openAiKey: () => string | undefined;
   llmKeyStore: SecretStore;
+  providerKeys: Record<ProviderKeyId, SecretStore>;
   audioState: () => AssistantAudioState;
   serialized: <R>(fn: () => Promise<R>) => Promise<R>;
   broadcast: AssistantBroadcast;
@@ -196,7 +202,12 @@ export class AssistantRuntime {
       ...(deps.usage ? { onUsage: (u: LlmUsage) => deps.usage?.addLlm(u) } : {}),
       config: () => {
         const l = this.prefs().llm;
-        const k = selectLlmKey(l.baseUrl, deps.openAiKey(), deps.llmKeyStore.getApiKey());
+        const k = selectLlmKey(
+          l.baseUrl,
+          deps.openAiKey(),
+          deps.llmKeyStore.getApiKey(),
+          deps.providerKeys.gemini.getApiKey(),
+        );
         return {
           baseUrl: l.baseUrl,
           model: l.model,
@@ -223,11 +234,14 @@ export class AssistantRuntime {
 
     this.tts = new TtsService({
       fetch: deps.fetch,
-      apiKey: deps.openAiKey,
+      apiKey: () => this.providerKey(),
+      provider: () => this.prefs().provider,
       devices: () => deps.audioState().ttsDevices,
       prefs: () => {
         const p = this.prefs();
-        return { voice: p.ttsVoice, model: p.ttsModel, monitor: p.ttsMonitor };
+        return p.provider === 'gemini'
+          ? { voice: p.ttsGeminiVoice, model: GEMINI_TTS_MODEL, monitor: p.ttsMonitor }
+          : { voice: p.ttsVoice, model: p.ttsModel, monitor: p.ttsMonitor };
       },
       busy: () => deps.audioState().setupBusy,
       sink: this.makeTtsSink(),
@@ -259,6 +273,13 @@ export class AssistantRuntime {
           clearTimer,
           logger,
         }),
+        gemini: createGeminiSttFactory({
+          apiKey: () => deps.providerKeys.gemini.getApiKey(),
+          wsFactory: deps.wsFactory,
+          setTimer,
+          clearTimer,
+          logger,
+        }),
       },
       tap: {
         // Counts the audio sent to the transcription service (billed per audio minute).
@@ -269,13 +290,16 @@ export class AssistantRuntime {
             opts,
             onPcm && deps.usage
               ? (b64: string): void => {
-                  deps.usage?.addSttAudio(b64Bytes(b64), this.prefs().sttOpenAiModel);
+                  deps.usage?.addSttAudio(
+                    b64Bytes(b64),
+                    opts?.model ?? this.prefs().sttOpenAiModel,
+                  );
                   onPcm(b64);
                 }
               : onPcm,
           ),
       },
-      models: () => ({ openai: this.prefs().sttOpenAiModel }),
+      models: () => ({ openai: this.prefs().sttOpenAiModel, gemini: GEMINI_STT_MODEL }),
       onSegment: (s) => {
         const e = sttSegmentToEntry(
           this.store.get(`stt-${s.id}`),
@@ -307,10 +331,17 @@ export class AssistantRuntime {
     return {
       langs: { user: st.langs.user, them: st.langs.them },
       translating: st.translating,
-      hasOpenAiKey: !!this.deps.openAiKey(),
+      provider: this.prefs().provider,
+      hasProviderKey: !!this.providerKey(),
       hasToMeetDevice: !!st.ttsDevices.toMeet,
       setupBusy: st.setupBusy,
     };
+  }
+
+  private providerKey(): string | undefined {
+    return this.prefs().provider === 'gemini'
+      ? this.deps.providerKeys.gemini.getApiKey()
+      : this.deps.openAiKey();
   }
 
   inputTranscriptionModel(): string | undefined {
@@ -363,7 +394,8 @@ export class AssistantRuntime {
   async syncAudio(): Promise<void> {
     if (this.disposed) return;
     const st = this.deps.audioState();
-    const engine = this.prefs().sttEngine;
+    const p = this.prefs();
+    const engine: SttEngine = p.sttEngine === 'off' ? 'off' : p.provider;
     const targets: SttTarget[] = st.setupBusy
       ? []
       : st.sttStreams.map(({ direction, streamId }) => ({
@@ -453,6 +485,18 @@ export class AssistantRuntime {
       },
       setLlmKey: (value) => this.deps.llmKeyStore.setApiKey(value),
       clearLlmKey: () => this.deps.llmKeyStore.clearApiKey(),
+      getProviderKeyHint: (provider) => {
+        const k = this.deps.providerKeys[provider].getApiKey();
+        return k !== undefined && k.length > 4 ? k.slice(-4) : undefined;
+      },
+      setProviderKey: (provider, value) => {
+        this.deps.providerKeys[provider].setApiKey(value);
+        return this.onPrefsChanged('apiKey');
+      },
+      clearProviderKey: (provider) => {
+        this.deps.providerKeys[provider].clearApiKey();
+        return this.onPrefsChanged('apiKey');
+      },
       testLlm: () => this.testLlm(),
       listLlmModels: () => this.listLlmModels(),
       speakText: (a) => this.speak.speak(a),
@@ -559,7 +603,11 @@ export class AssistantRuntime {
       },
       push: (id, b64) => {
         // The headset monitor replays the same audio: bill the call stream only.
-        if (id === 'tts') this.deps.usage?.addTtsAudio(b64Bytes(b64), this.prefs().ttsModel);
+        if (id === 'tts') {
+          const p = this.prefs();
+          const model = p.provider === 'gemini' ? GEMINI_TTS_MODEL : p.ttsModel;
+          this.deps.usage?.addTtsAudio(b64Bytes(b64), model);
+        }
         offscreen.pushPlayback(id, b64);
       },
       close: (id) => {

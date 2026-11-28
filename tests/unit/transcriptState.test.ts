@@ -34,7 +34,8 @@ function entry(id: string, over: Partial<TranscriptEntry> = {}): TranscriptEntry
 const ctx = (over: Partial<AssistantContext> = {}): AssistantContext => ({
   langs: { user: 'en', them: 'pt' },
   translating: false,
-  hasOpenAiKey: true,
+  provider: 'openai',
+  hasProviderKey: true,
   hasToMeetDevice: true,
   setupBusy: false,
   ...over,
@@ -277,6 +278,17 @@ describe('headerStatus', () => {
         }),
       ),
     ).toBe('sttOpenai');
+  });
+  it('sttGemini when transcription is on and the provider is Gemini', () => {
+    expect(
+      headerStatus(
+        withState({
+          context: ctx(),
+          stt: { engine: 'gemini', state: 'listening', streams: ['A'] },
+          prefs: { ...openai, provider: 'gemini' },
+        }),
+      ),
+    ).toBe('sttGemini');
   });
   it('off otherwise', () => {
     expect(headerStatus(withState({ context: ctx() }))).toBe('off');

@@ -4,12 +4,12 @@ export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6;
 
 /** Sections of the Settings window (left navigation), in display order. */
 export const SETTINGS_SECTIONS = [
-  'general',
+  'languages',
   'audio',
   'test',
+  'keys',
+  'models',
   'transcription',
-  'ai',
-  'voice',
   'suggestions',
   'troubleshoot',
 ] as const;
@@ -27,8 +27,15 @@ const STEP_VALUES = [1, 2, 3, 4, 5, 6] as const;
 
 /** Routes of older builds, still opened by links and saved window state. */
 const LEGACY: Record<string, SettingsSection> = {
-  review: 'general',
+  review: 'languages',
   assistant: 'transcription',
+};
+
+/** Settings sections of older builds, merged into the current ones. */
+const LEGACY_SECTIONS: Record<string, SettingsSection> = {
+  general: 'languages',
+  ai: 'models',
+  voice: 'models',
 };
 
 function isSection(v: string | undefined): v is SettingsSection {
@@ -37,11 +44,16 @@ function isSection(v: string | undefined): v is SettingsSection {
 
 export function parseHashRoute(hash: string): HashRoute {
   // Examples: '#/wizard/3', '#/wizard/2?mode=edit', '#/settings/audio', '#/troubleshoot'
-  const m = hash.match(/^#\/(wizard|settings|review|troubleshoot|assistant)(?:\/(\w+))?(?:\?(.+))?$/);
+  const m = hash.match(
+    /^#\/(wizard|settings|review|troubleshoot|assistant)(?:\/(\w+))?(?:\?(.+))?$/,
+  );
   if (!m) return { kind: 'wizard', step: 1 };
   const [, kind, sub, query] = m;
   if (kind === 'settings') {
-    return { kind: 'settings', section: isSection(sub) ? sub : 'general' };
+    return {
+      kind: 'settings',
+      section: isSection(sub) ? sub : (LEGACY_SECTIONS[sub ?? ''] ?? 'languages'),
+    };
   }
   const legacy = LEGACY[kind ?? ''];
   if (legacy) return { kind: 'settings', section: legacy };
@@ -50,7 +62,9 @@ export function parseHashRoute(hash: string): HashRoute {
   if (!STEP_VALUES.includes(step as WizardStep)) return { kind: 'wizard', step: 1 };
   const params = new URLSearchParams(query ?? '');
   const mode = params.get('mode') === 'edit' ? 'edit' : undefined;
-  return mode ? { kind: 'wizard', step: step as WizardStep, mode } : { kind: 'wizard', step: step as WizardStep };
+  return mode
+    ? { kind: 'wizard', step: step as WizardStep, mode }
+    : { kind: 'wizard', step: step as WizardStep };
 }
 
 export function routeToHash(route: HashRoute): string {
@@ -68,8 +82,9 @@ export function useHashRoute(): HashRoute {
   useEffect(() => {
     const onChange = (): void => setRoute(parseHashRoute(window.location.hash));
     window.addEventListener('hashchange', onChange);
-    // A legacy hash ('#/review', '#/assistant') is rewritten to its Settings route so main
-    // sees which section is open (it decides from the hash whether call audio may run).
+    // A legacy hash ('#/review', '#/assistant', '#/settings/general') is rewritten to its
+    // Settings route so main sees which section is open (it decides from the hash whether
+    // call audio may run).
     const canonical = routeToHash(parseHashRoute(window.location.hash));
     if (window.location.hash !== '' && window.location.hash !== canonical) {
       window.location.replace(canonical);

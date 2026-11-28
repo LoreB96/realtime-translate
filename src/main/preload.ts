@@ -188,6 +188,19 @@ const api = {
   setLlmKey: (value: string): InvokeResult<typeof IPC.LlmKeySet> =>
     ipcRenderer.invoke(IPC.LlmKeySet, { value }),
   clearLlmKey: (): InvokeResult<typeof IPC.LlmKeyClear> => ipcRenderer.invoke(IPC.LlmKeyClear),
+  getProviderKeyHint: (
+    provider: IpcInvokeMap[typeof IPC.ProviderKeyGetHint]['args']['provider'],
+  ): InvokeResult<typeof IPC.ProviderKeyGetHint> =>
+    ipcRenderer.invoke(IPC.ProviderKeyGetHint, { provider }),
+  setProviderKey: (
+    provider: IpcInvokeMap[typeof IPC.ProviderKeySet]['args']['provider'],
+    value: string,
+  ): InvokeResult<typeof IPC.ProviderKeySet> =>
+    ipcRenderer.invoke(IPC.ProviderKeySet, { provider, value }),
+  clearProviderKey: (
+    provider: IpcInvokeMap[typeof IPC.ProviderKeyClear]['args']['provider'],
+  ): InvokeResult<typeof IPC.ProviderKeyClear> =>
+    ipcRenderer.invoke(IPC.ProviderKeyClear, { provider }),
   testLlm: (): InvokeResult<typeof IPC.LlmTest> => ipcRenderer.invoke(IPC.LlmTest),
   listLlmModels: (): InvokeResult<typeof IPC.LlmListModels> =>
     ipcRenderer.invoke(IPC.LlmListModels),

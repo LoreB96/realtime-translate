@@ -1,6 +1,7 @@
 import { useState, type JSX, type KeyboardEvent } from 'react';
 import {
   MAX_SPEAK_CHARS,
+  providerLabel,
   type AssistantContext,
   type TranscriptEntry,
 } from '../../../shared/assistant';
@@ -61,7 +62,11 @@ export function Composer({
 
   return (
     <footer className="tr-composer">
-      {block && <p className="tr-hint tr-hint--warn">{t(`transcript.composer.${block}`)}</p>}
+      {block && (
+        <p className="tr-hint tr-hint--warn">
+          {t(`transcript.composer.${block}`, { provider: providerLabel(context.provider) })}
+        </p>
+      )}
       {showError && <p className="tr-error">{t(`assistant.errors.${lastError.code}`)}</p>}
       <textarea
         className="tr-composer__input"

@@ -8,8 +8,6 @@
     "close": "Close",
     "yes": "Yes, I heard it",
     "no": "I didn't hear anything",
-    "skip": "Skip",
-    "quit": "Quit app",
     "copy": "Copy",
     "copied": "Copied ✓"
   },
@@ -21,9 +19,9 @@
       "settings": "Settings",
       "quit": "Quit",
       "transcribeOff": "Transcript off: click to transcribe the call when you are not translating",
-      "transcribeOn": "Transcript on (OpenAI): click to turn it off",
+      "transcribeOn": "Transcription on ({{provider}}): click to turn it off",
       "transcribeIncluded": "While translating, the transcript is already included at no extra cost",
-      "transcribeNoKey": "Transcribing needs an OpenAI API key",
+      "transcribeNoKey": "Transcribing needs the {{provider}} API key",
       "suggestOff": "Reply suggestions off: click to turn them on",
       "suggestOn": "Reply suggestions on: click to turn them off",
       "transcript": "Open the transcript (read, type to speak, suggestions)",
@@ -69,21 +67,21 @@
     },
     "fix": {
       "device-missing": {
-        "mic": "Your microphone is no longer connected. Plug it back in (or reconnect the Bluetooth headset): the app reconnects by itself. If you now use a different mic, select it in Settings → Devices.",
+        "mic": "Your microphone is no longer connected. Plug it back in (or reconnect the Bluetooth headset): the app reconnects by itself. If you now use a different mic, select it in Settings → Audio and devices.",
         "toCall": "CABLE-A Input (the virtual cable that carries your voice to the call) has disappeared. Reinstall or re-enable VB-CABLE A+B, restart the PC, then press Re-detect in Settings → VB-CABLE A · B.",
         "fromCall": "CABLE-B Output (the virtual cable that brings the call into the app) has disappeared. Reinstall or re-enable VB-CABLE A+B, restart the PC, then press Re-detect in Settings → VB-CABLE A · B.",
-        "headset": "Your headset or speakers are no longer connected. Plug them back in: the app reconnects by itself. If you now use a different device, select it in Settings → Devices."
+        "headset": "Your headset or speakers are no longer connected. Plug them back in: the app reconnects by itself. If you now use a different device, select it in Settings → Audio and devices."
       },
       "device-failed": {
         "mic": "The app can't open your microphone. Close other apps that may be holding it and check Windows Settings → Privacy & security → Microphone (allow desktop apps). The app retries by itself; if it doesn't recover, unplug and replug the mic, or stop and restart the translation if it is running.",
         "toCall": "The app can't play into CABLE-A Input. In Windows Sound settings check that the cable is enabled. The app retries by itself; if it doesn't recover, stop and restart the translation (if it is running) or restart the PC.",
         "fromCall": "The app can't record from CABLE-B Output. In Windows Sound settings → Recording check that it is enabled and not used exclusively by another app. The app retries by itself; if it doesn't recover, stop and restart the translation (if it is running) or restart the PC.",
-        "headset": "The app can't play on your headset. Check that it is on and connected (unplug and replug it), or select it again in Settings → Devices. The app retries by itself; if it doesn't recover, stop and restart the translation if it is running."
+        "headset": "The app can't play on your headset. Check that it is on and connected (unplug and replug it), or select it again in Settings → Audio and devices. The app retries by itself; if it doesn't recover, stop and restart the translation if it is running."
       },
-      "mic-silent": "Your microphone has sent only complete silence since the translation started: it may be muted. Unmute it (headset mute button, keyboard mic key, or Windows Settings → Sound → Input volume) and check that the right mic is selected in Settings → Devices. If you just haven't spoken yet, ignore this: it disappears as soon as you talk.",
+      "mic-silent": "Your microphone has sent only complete silence since the translation started: it may be muted. Unmute it (headset mute button, keyboard mic key, or Windows Settings → Sound → Input volume) and check that the right mic is selected in Settings → Audio and devices. If you just haven't spoken yet, ignore this: it disappears as soon as you talk.",
       "call-silent": "Nothing has arrived from the call app since the translation started. In the audio settings of Meet, Teams or Zoom set Speakers to \"{{speaker}}\". Also check that the meeting tab isn't muted. If the other person simply hasn't spoken yet, this disappears as soon as they do.",
       "audio-suspended": "Windows paused the app's audio (often after sleep or a device change). The app tries to resume it by itself; if it doesn't, stop and restart the translation (if it is running), or quit and reopen the app.",
-      "mic-quiet": "Your voice reaches the app, but too quietly to be translated. Raise the microphone input volume in Windows Settings → Sound → Input (70–100%), move closer to the mic, and check that the right mic is selected in Settings → Devices.",
+      "mic-quiet": "Your voice reaches the app, but too quietly to be translated. Raise the microphone input volume in Windows Settings → Sound → Input (70–100%), move closer to the mic, and check that the right mic is selected in Settings → Audio and devices.",
       "call-quiet": "The call's audio reaches the app, but too quietly to be translated. Set the call app's volume to 100% (and Chrome/Edge or the call app in the Windows Volume mixer), and set the level of CABLE-B Input to 100% in Windows Sound settings → Playback → Properties → Levels."
     }
   },
@@ -106,18 +104,17 @@
       "start": "Begin →"
     },
     "key": {
-      "label": "OpenAI Key",
+      "label": "API key",
       "heading": "Your OpenAI key",
       "sub": "Each user brings their own key. Cost: ~$0.30 per 5 minutes of conversation.",
-      "placeholder": "sk-proj-...",
       "invalidPrefix": "Key must start with 'sk-'",
-      "savedHint": "Saved: ●●●●{{last4}}",
-      "signupLink": "I don't have a key — take me to OpenAI signup",
       "howToToggle": "How do I get a key?",
       "saveError": "Could not save key: {{message}}",
       "howToStep1": "Create an account at platform.openai.com",
       "howToStep2": "Set up billing (Settings → Billing)",
-      "howToStep3": "Create an API key (API Keys → Create new secret key)"
+      "howToStep3": "Create an API key (API Keys → Create new secret key)",
+      "headingGemini": "Your Gemini key",
+      "subGemini": "Create a key in Google AI Studio and paste it here: it is stored encrypted on this PC."
     },
     "cables": {
       "label": "Virtual cables",
@@ -171,7 +168,7 @@
     "test": {
       "label": "Test translation",
       "heading": "Test translation",
-      "sub": "Let's validate everything works with 2 short calls to OpenAI (~$0.10 total). You can skip if you prefer.",
+      "sub": "We check that everything works with 2 short calls to the chosen provider (a few cents in total). You can skip if you prefer.",
       "directionA": "Direction A (PT → EN)",
       "directionAExplain": "App will speak a Portuguese phrase, translate to English, and validate that the cable receives it.",
       "directionB": "Direction B (EN → PT)",
@@ -185,42 +182,11 @@
       "skip": "Skip and open the bar",
       "finish": "Finish setup →",
       "cableANotDetected": "CABLE-A recording side not detected",
-      "noAudioOnCableA": "No audio detected on CABLE-A Output",
-      "openaiNoAudio": "OpenAI didn't return translated audio. Check your key/quota and the source language.",
+      "openaiNoAudio": "The service returned no translated audio. Check key/credit and the source language.",
       "noLoopbackDespiteAudio": "Audio was routed but didn't loop back through CABLE-A. Confirm 'Output to call' is set to CABLE-A Input.",
       "confirmHeardPt": "Did you hear a phrase in Portuguese in your headphones?",
-      "userNoAudio": "Audio not confirmed by user"
-    }
-  },
-  "review": {
-    "heading": "Settings",
-    "sub": "Everything's configured. Edit anything that needs adjusting — clicking 'Edit' opens the corresponding wizard step.",
-    "section": {
-      "key": "OpenAI API Key",
-      "keyValue": "●●●●{{last4}} · safeStorage",
-      "keyMissing": "Not configured",
-      "cables": "VB-CABLE A · B",
-      "cablesOk": "Detected — ready to route audio",
-      "cablesMissing": "Not detected — install and re-detect",
-      "languages": "Languages",
-      "devices": "Devices",
-      "devicesValue": "Mic: {{mic}} · Output to call: {{toMeet}} · Capture from call: {{fromMeet}} · Headset: {{headset}}",
-      "meet": "Configure call app",
-      "meetValue": "Mic = CABLE-A Output · Speaker = CABLE-B Input · we can't verify this automatically — run the audio check",
-      "edit": "Edit",
-      "rescan": "Re-detect",
-      "viewGuide": "View guide",
-      "troubleshoot": "Troubleshooting & audio check",
-      "troubleshootOk": "Audio check and step-by-step guides for Meet, Teams, Zoom and Windows",
-      "troubleshootIssues": "Problems detected: {{n}} — open to see how to fix them",
-      "open": "Open",
-      "assistant": "Assistant: transcript, AI, voice",
-      "assistantValue": "Transcription: {{stt}} · AI: {{llm}}"
-    },
-    "footer": {
-      "test": "Test translation",
-      "quit": "Quit app",
-      "close": "Close"
+      "userNoAudio": "Audio not confirmed by user",
+      "again": "Run again"
     }
   },
   "trouble": {
@@ -249,24 +215,24 @@
     },
     "diag": {
       "api-key": {
-        "title": "OpenAI key saved",
-        "fix": "No OpenAI key is saved. Open Settings → OpenAI API Key and paste your key (it starts with sk-)."
+        "title": "API key saved",
+        "fix": "No key is saved for the chosen provider. Open Settings → Provider and API keys and paste your key."
       },
       "devices-saved": {
         "title": "Devices selected",
-        "fix": "Not all four devices are selected. Open Settings → Devices and choose microphone, output to call, capture from call and headset."
+        "fix": "Not all four devices are selected. Open Settings → Audio and devices and choose microphone, output to call, capture from call and headset."
       },
       "mic-present": {
         "title": "Microphone connected",
-        "fix": "The selected microphone isn't connected. Plug it in, or choose another one in Settings → Devices."
+        "fix": "The selected microphone isn't connected. Plug it in, or choose another one in Settings → Audio and devices."
       },
       "mic-signal": {
         "title": "Your voice reaches the app",
-        "fix": "Your mic is silent or too quiet for the translation. Speak during the check, unmute the mic, raise the input volume in Windows Settings → Sound → Input (70–100%), and make sure the right mic is selected in Settings → Devices."
+        "fix": "Your mic is silent or too quiet for the translation. Speak during the check, unmute the mic, raise the input volume in Windows Settings → Sound → Input (70–100%), and make sure the right mic is selected in Settings → Audio and devices."
       },
       "to-call-present": {
         "title": "CABLE-A Input present",
-        "fix": "CABLE-A Input is missing. Install VB-CABLE A+B, restart the PC, then choose CABLE-A Input as 'Output to call' in Settings → Devices."
+        "fix": "CABLE-A Input is missing. Install VB-CABLE A+B, restart the PC, then choose CABLE-A Input as 'Output to call' in Settings → Audio and devices."
       },
       "cable-a-loopback": {
         "title": "CABLE-A carries your voice to the call",
@@ -274,7 +240,7 @@
       },
       "from-call-present": {
         "title": "CABLE-B Output present",
-        "fix": "CABLE-B Output is missing. Install VB-CABLE A+B, restart the PC, then choose CABLE-B Output as 'Capture from call' in Settings → Devices."
+        "fix": "CABLE-B Output is missing. Install VB-CABLE A+B, restart the PC, then choose CABLE-B Output as 'Capture from call' in Settings → Audio and devices."
       },
       "call-signal": {
         "title": "Sound from the call app arrives",
@@ -282,11 +248,11 @@
       },
       "headset-present": {
         "title": "Headset connected",
-        "fix": "The selected headset isn't connected. Plug it in or turn it on, or choose another one in Settings → Devices."
+        "fix": "The selected headset isn't connected. Plug it in or turn it on, or choose another one in Settings → Audio and devices."
       },
       "headset-tone": {
         "title": "Test tone on your headset",
-        "fix": "The test tone couldn't be played on your headset. Check it is on and connected, raise the volume, and select it again in Settings → Devices."
+        "fix": "The test tone couldn't be played on your headset. Check it is on and connected, raise the volume, and select it again in Settings → Audio and devices."
       }
     },
     "live": {
@@ -372,12 +338,13 @@
       "sttOpenai": "Direct audio — transcribing with OpenAI",
       "off": "Transcription is off while not translating",
       "error": "Transcription problem — check Assistant settings",
-      "retry": "Retry"
+      "retry": "Retry",
+      "sttGemini": "Direct audio — transcribing with Gemini"
     },
     "cta": {
       "title": "Turn on transcription to see the call when you're not translating.",
-      "openai": "Transcribe with OpenAI",
-      "hint": "About $0.003 per minute of speech; silence is not sent."
+      "hint": "Only speech is billed: silence is not sent.",
+      "start": "Transcribe with {{provider}}"
     },
     "speaker": {
       "me": "Me",
@@ -413,7 +380,7 @@
       "stop": "Stop",
       "translate": "Translate to {{lang}} before speaking",
       "charCount": "{{n}}/{{max}}",
-      "noKey": "Typed speech needs an OpenAI API key.",
+      "noKey": "Speaking typed text needs a {{provider}} API key.",
       "noDevice": "Choose the “Output to call” device in Settings first.",
       "setupBusy": "Close the setup screens to speak into the call."
     },
@@ -433,19 +400,13 @@
     }
   },
   "assistant": {
-    "heading": "Assistant",
-    "sub": "Live transcript, typed speech and reply suggestions.",
     "stt": {
-      "title": "Live transcript",
       "engine": "Transcription when not translating",
-      "off": "Off",
-      "openai": "OpenAI (cloud)",
-      "openaiModel": "OpenAI model",
       "costOpenai": "Billed per minute of speech; silence is not sent.",
       "inputTranscript": "Also transcribe the original speech while translating",
       "inputTranscriptHint": "May add about $0.017 per minute for each direction. Applies from the next Start.",
       "theirSpeech": "Translate what the other person says when not translating",
-      "theirSpeechHint": "Uses the AI model below, one short request per sentence.",
+      "theirSpeechHint": "Uses the Text and suggestions model (see Models), one short request per sentence.",
       "openOnLaunch": "Open the transcript window when the app starts",
       "openNow": "Open transcript",
       "retry": "Retry",
@@ -453,47 +414,38 @@
         "off": "Off",
         "listening": "Listening",
         "error": "Error"
-      }
+      },
+      "costGemini": "Gemini: about $0.009 per minute of speech; silence is not sent."
     },
     "llm": {
-      "title": "AI model",
-      "preset": "Provider",
       "openai": "OpenAI",
       "ollama": "Ollama",
       "lmstudio": "LM Studio",
       "custom": "Custom",
       "baseUrl": "Server address (base URL)",
-      "model": "Model",
       "loadModels": "Load models",
       "modelsEmpty": "The server returned no models.",
       "modelsFailed": "Couldn't load the model list.",
       "reasoning": "Reasoning effort",
       "reasoningDefault": "Server default",
       "reasoningHint": "Leave on “Server default” if your model doesn't support it.",
-      "apiKey": "API key (optional)",
-      "apiKeyHint": "Stored encrypted on this PC. Your OpenAI key is never sent to other servers.",
-      "apiKeySaved": "Saved key ●●●●{{last4}}",
-      "apiKeySave": "Save key",
-      "apiKeyClear": "Remove key",
-      "openaiKeyUsed": "Uses your OpenAI API key.",
       "test": "Test connection",
       "testOk": "Connected — {{ms}} ms",
       "hintOllama": "Is Ollama running? Start it, then run “ollama pull {{model}}”.",
       "cost": "OpenAI: about $0.001–0.004 per suggestion. Local models are free.",
-      "insecureWarn": "This address isn't encrypted: transcripts would travel over the network in clear text."
+      "insecureWarn": "This address isn't encrypted: transcripts would travel over the network in clear text.",
+      "gemini": "Gemini"
     },
     "tts": {
-      "title": "Voice for typed messages",
-      "voice": "Voice",
       "monitor": "Also play it on my headset",
       "monitorWarn": "Only with headphones — on speakers the microphone picks it up and the call hears it twice.",
-      "cost": "Uses OpenAI text-to-speech: a short message costs a fraction of a cent."
+      "cost": "Uses OpenAI text-to-speech: a short message costs a fraction of a cent.",
+      "costGemini": "Uses Gemini text to speech: a short message costs a fraction of a cent."
     },
     "suggest": {
-      "title": "Reply suggestions",
       "enabled": "Show reply suggestions",
       "auto": "Suggest automatically after the other person speaks",
-      "hint": "Uses the AI model above. The recent transcript is sent to it."
+      "hint": "Uses the Text and suggestions model (see Models). The recent transcript is sent to it."
     },
     "errors": {
       "no-openai-key": "This needs an OpenAI API key.",
@@ -509,7 +461,9 @@
       "stt-failed": "Transcription service error.",
       "input-transcript-unsupported": "The translation service didn't accept original-speech transcription. Translation continues normally.",
       "rate-limited": "Too many requests — wait a moment and retry.",
-      "unknown": "Something went wrong."
+      "unknown": "Something went wrong.",
+      "no-gemini-key": "This needs a Gemini API key (Settings → Provider and API keys).",
+      "key-rejected": "The service rejected the API key: check that it is correct (Settings → Provider and API keys)."
     }
   },
   "panel": {
@@ -528,7 +482,7 @@
     "perMin": "~{{usd}} per spoken minute",
     "minutes": "{{n}} min",
     "calls": "{{n}} requests",
-    "noKey": "Needs an OpenAI key",
+    "noKey": "Needs the {{provider}} key",
     "localModel": "local model",
     "translate": {
       "name": "Translation",
@@ -553,55 +507,113 @@
   },
   "settings": {
     "title": "Settings",
-    "close": "Close",
     "wizard": "Run the guided setup again",
+    "attention": "Needs attention",
     "group": {
-      "call": "Call",
-      "assistant": "Assistant",
+      "general": "General",
+      "ai": "AI services",
       "help": "Help"
     },
     "nav": {
-      "general": "General",
+      "languages": "Languages",
       "audio": "Audio and devices",
       "test": "Test translation",
+      "keys": "Provider and API keys",
+      "models": "Models",
       "transcription": "Transcript",
-      "ai": "AI model",
-      "voice": "Voice",
-      "suggestions": "Suggestions",
+      "suggestions": "Suggestions and voice",
       "troubleshoot": "Audio problems"
     },
     "sub": {
-      "general": "Call languages and OpenAI key.",
+      "languages": "The languages of the call and of this app.",
       "audio": "Virtual cables, devices and call app setup.",
-      "test": "Check that both directions work.",
+      "test": "Check that both directions work, with two short test phrases.",
+      "keys": "Who provides translation, transcript and voice, and the keys to use them.",
+      "models": "The model each service uses.",
       "transcription": "Live text of the call.",
-      "ai": "The model that translates typed messages and suggests replies.",
-      "voice": "The (male) voice of typed messages and suggestions.",
-      "suggestions": "Replies the AI suggests while you talk.",
+      "suggestions": "Replies the AI suggests while you talk, and how typed messages are played.",
       "troubleshoot": "Automatic audio check and step-by-step guides."
     },
-    "general": {
-      "languages": "Languages",
+    "languages": {
+      "call": "Call languages",
+      "callDesc": "Your voice is translated into their language and theirs into yours.",
       "you": "You speak",
       "them": "The other person speaks",
-      "languagesHint": "Your voice is translated into their language and theirs into yours.",
-      "key": "OpenAI API key",
-      "keySaved": "Saved: ●●●●{{last4}}",
-      "keyMissing": "No key saved",
-      "keyReplace": "Replace",
-      "keyHint": "Used for translation, transcript and voice (and for the AI if you use the OpenAI model)."
+      "ui": "App language",
+      "uiLabel": "Menus and windows",
+      "uiHint": "The window reloads after the change."
     },
     "audio": {
       "liveNote": "While this section is open the call audio is paused: it resumes with the chosen devices as soon as you switch to another section.",
       "cables": "VB-CABLE A · B",
+      "cablesDesc": "The two virtual cables that carry audio between this app and the call.",
+      "cablesOk": "Detected",
+      "cablesMissing": "Not detected",
+      "rescan": "Re-detect",
       "devices": "Devices",
+      "devicesDesc": "Where the app listens and where it plays.",
       "callApp": "Call app (Meet, Teams, Zoom)",
+      "callAppDesc": "Pick these two devices in the audio settings of your call app.",
       "showGuide": "Show the guide",
       "hideGuide": "Hide the guide"
     },
-    "voice": {
-      "typed": "Voice for typed messages and suggestions",
+    "keys": {
+      "provider": "Service provider",
+      "providerDesc": "Live translation, transcript and voice use the chosen provider. Translation switches from the next Start.",
+      "openai": "OpenAI",
+      "openaiDesc": "Translation, transcript and voice with OpenAI models.",
+      "openaiHint": "Needed with the OpenAI provider and for the OpenAI text model.",
+      "openaiLink": "Create an OpenAI key",
+      "gemini": "Google Gemini",
+      "geminiDesc": "Translation, transcript and voice with Google Gemini models.",
+      "geminiHint": "Needed with the Gemini provider and for the Gemini text model.",
+      "geminiLink": "Create a key in Google AI Studio",
+      "custom": "Local or custom AI server",
+      "customHint": "Optional: only if the text model server asks for one (Ollama and LM Studio usually don't).",
+      "title": "API keys",
+      "desc": "Stored encrypted on this PC. Each key is only sent to its own service.",
+      "inUse": "In use",
+      "saved": "Saved ●●●●{{last4}}",
+      "missing": "Missing",
+      "notSet": "Not set",
+      "replace": "Replace",
+      "remove": "Remove",
+      "placeholder": "Paste the key here"
+    },
+    "models": {
+      "translate": "Live translation",
+      "translateDesc": "Translates your voice and theirs in real time during the call.",
+      "transcribe": "Transcript",
+      "transcribeDesc": "Turns the call into text when you are not translating.",
+      "llm": "Text and suggestions",
+      "llmDesc": "Translates typed messages and suggests replies. It can also run on your PC.",
+      "voice": "Message voice",
+      "voiceDesc": "Speaks typed messages and suggestions into the call.",
+      "voiceName": "Voice",
+      "model": "Model",
+      "fixed": "Set by the provider ({{provider}}). Change it in Provider and API keys.",
+      "service": "Service",
+      "key": "API key",
+      "keyOpenai": "Uses your OpenAI key.",
+      "keyGemini": "Uses your Gemini key.",
+      "keyCustom": "Uses the key of the local or custom server, if you set one.",
+      "manageKeys": "Manage keys",
+      "connection": "Connection",
+      "advanced": "Advanced",
       "recommended": "recommended"
+    },
+    "transcription": {
+      "live": "Live transcript",
+      "liveDesc": "The text of what is said, in the transcript window.",
+      "engineHint": "Uses the {{provider}} transcription model (see Models).",
+      "window": "Transcript window",
+      "windowDesc": "Shows the live text, typed messages and suggestions.",
+      "openNowLabel": "Open the window now"
+    },
+    "suggestions": {
+      "replies": "Suggested replies",
+      "voice": "Typed messages",
+      "voiceDesc": "Typed messages and suggestions are spoken into the call with the voice chosen in Models."
     }
   }
 }

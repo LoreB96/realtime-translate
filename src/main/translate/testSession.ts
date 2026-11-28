@@ -1,4 +1,7 @@
+import { GeminiSession } from './geminiSession';
 import { OpenAISession, type WebSocketFactory } from './openaiSession';
+import type { SessionLike } from './audioPipeline';
+import type { CloudProvider } from '../../shared/assistant';
 import type { LanguageCode } from '../../shared/languages';
 import type { Direction } from '../../shared/types';
 
@@ -6,6 +9,7 @@ export interface TestSessionConfig {
   apiKey: string;
   wsFactory: WebSocketFactory;
   onAudio: (base64: string) => void;
+  provider?: CloudProvider;
 }
 
 /**
@@ -20,7 +24,7 @@ export interface TestSessionConfig {
  *   stop(direction)         → closes WebSocket, cleans up
  */
 export class TestSessionRegistry {
-  private sessions = new Map<Direction, OpenAISession>();
+  private sessions = new Map<Direction, SessionLike>();
 
   start(
     direction: Direction,
@@ -29,17 +33,21 @@ export class TestSessionRegistry {
     cfg: TestSessionConfig,
   ): void {
     this.stop(direction);
-    const session = new OpenAISession({
-      apiKey: cfg.apiKey,
-      sourceLang,
-      targetLang,
-      events: {
-        onState: () => undefined,
-        onAudio: cfg.onAudio,
-        onTranscript: () => undefined,
-      },
-      wsFactory: cfg.wsFactory,
-    });
+    const events = {
+      onState: (): void => undefined,
+      onAudio: cfg.onAudio,
+      onTranscript: (): void => undefined,
+    };
+    const session: SessionLike =
+      cfg.provider === 'gemini'
+        ? new GeminiSession({ apiKey: cfg.apiKey, targetLang, events, wsFactory: cfg.wsFactory })
+        : new OpenAISession({
+            apiKey: cfg.apiKey,
+            sourceLang,
+            targetLang,
+            events,
+            wsFactory: cfg.wsFactory,
+          });
     session.start();
     this.sessions.set(direction, session);
   }

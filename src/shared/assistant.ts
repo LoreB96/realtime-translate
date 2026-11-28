@@ -34,13 +34,7 @@ export interface TranscriptEntry {
 }
 
 export type SpeakStatus =
-  | 'queued'
-  | 'translating'
-  | 'synthesizing'
-  | 'speaking'
-  | 'done'
-  | 'error'
-  | 'cancelled';
+  'queued' | 'translating' | 'synthesizing' | 'speaking' | 'done' | 'error' | 'cancelled';
 
 /** `text` in the user language, `translation` in their language ('' if omitted). */
 export interface Suggestion {
@@ -58,6 +52,8 @@ export interface SuggestionsState {
 
 export type AssistantErrorCode =
   | 'no-openai-key' // TTS or OpenAI STT without key
+  | 'no-gemini-key'
+  | 'key-rejected'
   | 'llm-unreachable' // ECONNREFUSED / DNS / network (Ollama not running)
   | 'llm-auth' // 401/403
   | 'llm-model-missing' // 404, "model not found", or empty model name
@@ -87,7 +83,8 @@ export interface SttStatus {
 export interface AssistantContext {
   langs: { user: LanguageCode; them: LanguageCode };
   translating: boolean;
-  hasOpenAiKey: boolean;
+  provider: CloudProvider;
+  hasProviderKey: boolean;
   hasToMeetDevice: boolean;
   setupBusy: boolean; // setup wizard/review owns the devices: typed speech refused
 }
@@ -103,8 +100,10 @@ export interface SpeakArgs {
 // ---------------------------------------------------------------------------
 
 /** M7 adds 'local'. */
-export type SttEngine = 'off' | 'openai';
-export type LlmPreset = 'openai' | 'ollama' | 'lmstudio' | 'custom';
+export type SttEngine = 'off' | 'openai' | 'gemini';
+export type CloudProvider = 'openai' | 'gemini';
+export type ProviderKeyId = 'gemini';
+export type LlmPreset = 'openai' | 'gemini' | 'ollama' | 'lmstudio' | 'custom';
 export type ReasoningEffort = '' | 'none' | 'minimal' | 'low' | 'medium' | 'high';
 
 export interface AssistantPrefs {
@@ -115,11 +114,13 @@ export interface AssistantPrefs {
   translateTheirSpeech: boolean; // default true
   llm: { preset: LlmPreset; baseUrl: string; model: string; reasoningEffort: ReasoningEffort };
   ttsVoice: string; // default 'cedar'
+  ttsGeminiVoice: string;
   ttsModel: string; // default 'gpt-4o-mini-tts'
   ttsMonitor: boolean; // default false
   suggestionsEnabled: boolean; // default true
   autoSuggest: boolean; // default true
   transcriptOpenOnLaunch: boolean; // default false
+  provider: CloudProvider;
 }
 
 export interface TranscriptWindowPrefs {
@@ -134,11 +135,17 @@ export const LLM_PRESETS: Record<
   LlmPreset,
   { baseUrl: string; model: string; reasoningEffort: ReasoningEffort }
 > = {
-  openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-5-mini', reasoningEffort: 'minimal' },
+  openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-6-luna', reasoningEffort: 'none' },
   ollama: { baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen3:8b', reasoningEffort: 'none' },
+  gemini: {
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    model: 'gemini-3.8-flash',
+    reasoningEffort: 'minimal',
+  },
   lmstudio: { baseUrl: 'http://127.0.0.1:1234/v1', model: '', reasoningEffort: '' },
   custom: { baseUrl: '', model: '', reasoningEffort: '' },
 };
+const RETIRED_OPENAI_LLM_MODEL = 'gpt-5-mini';
 
 export type AssistantPrefsPatch = Partial<Omit<AssistantPrefs, 'llm'>> & {
   llm?: Partial<AssistantPrefs['llm']>;
@@ -156,24 +163,54 @@ export const DEFAULT_ASSISTANT_PREFS: AssistantPrefs = {
   translateTheirSpeech: true,
   llm: { preset: 'openai', ...LLM_PRESETS.openai },
   ttsVoice: 'cedar',
+  ttsGeminiVoice: 'Charon',
   ttsModel: 'gpt-4o-mini-tts',
   ttsMonitor: false,
   suggestionsEnabled: true,
   autoSuggest: true,
   transcriptOpenOnLaunch: false,
+  provider: 'openai',
 };
 export const DEFAULT_TRANSCRIPT_WINDOW: TranscriptWindowPrefs = {
   width: 420,
   height: 640,
   alwaysOnTop: false,
 };
-export const STT_ENGINES: readonly SttEngine[] = ['off', 'openai']; // M7 appends 'local'
+export const STT_ENGINES: readonly SttEngine[] = ['off', 'openai', 'gemini']; // M7 appends 'local'
+export const CLOUD_PROVIDERS: readonly CloudProvider[] = ['openai', 'gemini'];
+export const PROVIDER_KEY_IDS: readonly ProviderKeyId[] = ['gemini'];
+export const OPENAI_TRANSLATE_MODEL = 'gpt-realtime-translate';
+export const GEMINI_TRANSLATE_MODEL = 'models/gemini-3.5-live-translate-preview';
+export const GEMINI_STT_MODEL = 'gemini-3.5-transcribe-live';
+export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-tts';
+export const GEMINI_TTS_VOICES = [
+  'Charon',
+  'Orus',
+  'Puck',
+  'Fenrir',
+  'Iapetus',
+  'Algieba',
+  'Alnilam',
+  'Schedar',
+  'Achird',
+  'Sadaltager',
+] as const;
+
+export function providerLabel(p: CloudProvider): string {
+  return p === 'gemini' ? 'Gemini' : 'OpenAI';
+}
 export const STT_OPENAI_MODELS = [
   'gpt-4o-mini-transcribe',
   'gpt-4o-transcribe',
   'gpt-live-transcribe',
 ] as const;
-export const LLM_PRESET_IDS: readonly LlmPreset[] = ['openai', 'ollama', 'lmstudio', 'custom'];
+export const LLM_PRESET_IDS: readonly LlmPreset[] = [
+  'openai',
+  'gemini',
+  'ollama',
+  'lmstudio',
+  'custom',
+];
 export const REASONING_EFFORTS: readonly ReasoningEffort[] = [
   '',
   'none',
@@ -202,7 +239,15 @@ export const TTS_VOICES = [
  * highest-quality voice). The live translation voice cannot be chosen: the translate
  * endpoint rejects `audio.output.voice` (unknown_parameter, seen 2026-10-12).
  */
-export const MALE_TTS_VOICES = ['cedar', 'ash', 'ballad', 'echo', 'verse', 'onyx', 'fable'] as const;
+export const MALE_TTS_VOICES = [
+  'cedar',
+  'ash',
+  'ballad',
+  'echo',
+  'verse',
+  'onyx',
+  'fable',
+] as const;
 export const MAX_SPEAK_CHARS = 2000;
 export const MAX_TTS_INPUT_CHARS = 4096;
 export const MAX_MODEL_CHARS = 100;
@@ -210,6 +255,8 @@ export const MAX_BASE_URL_CHARS = 200;
 export const MAX_LLM_KEY_CHARS = 300;
 export const ASSISTANT_ERROR_CODES: readonly AssistantErrorCode[] = [
   'no-openai-key',
+  'no-gemini-key',
+  'key-rejected',
   'llm-unreachable',
   'llm-auth',
   'llm-model-missing',
@@ -236,6 +283,12 @@ const TTS_VOICE_RE = /^[a-z0-9_-]{1,40}$/;
 
 const isSttEngine = (v: unknown): v is SttEngine =>
   typeof v === 'string' && (STT_ENGINES as readonly string[]).includes(v);
+const isCloudProvider = (v: unknown): v is CloudProvider =>
+  typeof v === 'string' && (CLOUD_PROVIDERS as readonly string[]).includes(v);
+const isGeminiVoice = (v: unknown): v is string =>
+  typeof v === 'string' && /^[A-Za-z]{2,40}$/.test(v);
+const isProviderKeyId = (v: unknown): v is ProviderKeyId =>
+  typeof v === 'string' && (PROVIDER_KEY_IDS as readonly string[]).includes(v);
 const isLlmPreset = (v: unknown): v is LlmPreset =>
   typeof v === 'string' && (LLM_PRESET_IDS as readonly string[]).includes(v);
 /** Non-empty model id, ≤ 100 chars (STT / TTS models). */
@@ -264,11 +317,13 @@ const FLAT_VALIDATORS: { [K in FlatKey]: (v: unknown) => v is AssistantPrefs[K] 
   translateInputTranscript: isBool,
   translateTheirSpeech: isBool,
   ttsVoice: isTtsVoice,
+  ttsGeminiVoice: isGeminiVoice,
   ttsModel: isRequiredModel,
   ttsMonitor: isBool,
   suggestionsEnabled: isBool,
   autoSuggest: isBool,
   transcriptOpenOnLaunch: isBool,
+  provider: isCloudProvider,
 };
 type LlmKey = keyof AssistantPrefs['llm'];
 const LLM_VALIDATORS: { [K in LlmKey]: (v: unknown) => v is AssistantPrefs['llm'][K] } = {
@@ -313,6 +368,12 @@ export function resolveAssistantPrefs(p: StoredAssistantPrefs | undefined): Assi
         ? llmRaw.reasoningEffort
         : base.reasoningEffort,
     };
+    if (out.llm.model === RETIRED_OPENAI_LLM_MODEL && isOpenAiHost(out.llm.baseUrl)) {
+      out.llm.model = LLM_PRESETS.openai.model;
+      if (out.llm.reasoningEffort === 'minimal') {
+        out.llm.reasoningEffort = LLM_PRESETS.openai.reasoningEffort;
+      }
+    }
   }
   return out;
 }
@@ -390,6 +451,20 @@ export function isLlmKeyArgs(v: unknown): v is { value: string } {
   );
 }
 
+export function isProviderKeyIdArgs(v: unknown): v is { provider: ProviderKeyId } {
+  return isObj(v) && isProviderKeyId(v.provider);
+}
+
+export function isProviderKeyArgs(v: unknown): v is { provider: ProviderKeyId; value: string } {
+  return (
+    isObj(v) &&
+    isProviderKeyId(v.provider) &&
+    typeof v.value === 'string' &&
+    v.value.length >= 1 &&
+    v.value.length <= MAX_LLM_KEY_CHARS
+  );
+}
+
 export function isAlwaysOnTopArgs(v: unknown): v is { value: boolean } {
   return isObj(v) && isBool(v.value);
 }
@@ -432,16 +507,29 @@ export function isValidBaseUrl(s: string): boolean {
   return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.length > 0;
 }
 
+/** True only for https://generativelanguage.googleapis.com with the default port. */
+export function isGeminiHost(baseUrl: string): boolean {
+  const u = parseUrl(baseUrl);
+  if (!u) return false;
+  return (
+    u.protocol === 'https:' &&
+    u.hostname === 'generativelanguage.googleapis.com' &&
+    (u.port === '' || u.port === '443')
+  );
+}
+
 /**
- * Security: never returns openAiKey unless isOpenAiHost(baseUrl).
- * OpenAI host → openAiKey ?? customKey; any other URL → customKey only.
+ * Security: never returns openAiKey unless isOpenAiHost(baseUrl), nor geminiKey unless
+ * isGeminiHost(baseUrl). Any other URL → customKey only.
  */
 export function selectLlmKey(
   baseUrl: string,
   openAiKey: string | undefined,
   customKey: string | undefined,
+  geminiKey?: string | undefined,
 ): string | undefined {
   if (isOpenAiHost(baseUrl)) return openAiKey ?? customKey;
+  if (isGeminiHost(baseUrl)) return geminiKey ?? customKey;
   return customKey;
 }
 
@@ -495,7 +583,7 @@ export function joinDelta(prev: string, delta: string): string {
   if (delta === '') return prev;
   if (/\s$/u.test(prev) && /^\s/u.test(delta)) return prev + delta.replace(/^\s+/u, '');
   const first = Array.from(delta)[0];
-  if (/[.!?…]$/u.test(prev) && /^\p{L}/u.test(delta) && !isCjkChar(first)) {
+  if (/[.!?…,;:]["'”’»)\]]*$/u.test(prev) && /^\p{L}/u.test(delta) && !isCjkChar(first)) {
     return `${prev} ${delta}`;
   }
   return prev + delta;

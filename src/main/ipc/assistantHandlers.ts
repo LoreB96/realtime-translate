@@ -10,10 +10,13 @@ import {
   isAssistantPrefsPatch,
   isExportArgs,
   isLlmKeyArgs,
+  isProviderKeyArgs,
+  isProviderKeyIdArgs,
   isSpeakArgs,
   type AssistantContext,
   type AssistantPrefs,
   type AssistantPrefsPatch,
+  type ProviderKeyId,
   type SpeakArgs,
   type SttStatus,
   type SuggestionsState,
@@ -36,6 +39,9 @@ export interface AssistantHandlerDeps {
   getLlmKeyHint: () => string | undefined;
   setLlmKey: (value: string) => void;
   clearLlmKey: () => void;
+  getProviderKeyHint: (provider: ProviderKeyId) => string | undefined;
+  setProviderKey: (provider: ProviderKeyId, value: string) => Promise<void>;
+  clearProviderKey: (provider: ProviderKeyId) => Promise<void>;
   testLlm: () => Promise<LlmTestResult>;
   listLlmModels: () => Promise<LlmModelsResult>;
   speakText: (a: SpeakArgs) => { entryId: string };
@@ -93,6 +99,18 @@ export function registerAssistantIpcHandlers(
     deps.setLlmKey(args.value);
   });
   handle(IPC.LlmKeyClear, () => deps.clearLlmKey());
+  handle(IPC.ProviderKeyGetHint, (_e, args) => {
+    if (!isProviderKeyIdArgs(args)) throw invalidArgs();
+    return deps.getProviderKeyHint(args.provider);
+  });
+  handle(IPC.ProviderKeySet, (_e, args) => {
+    if (!isProviderKeyArgs(args)) throw invalidArgs();
+    return deps.setProviderKey(args.provider, args.value);
+  });
+  handle(IPC.ProviderKeyClear, (_e, args) => {
+    if (!isProviderKeyIdArgs(args)) throw invalidArgs();
+    return deps.clearProviderKey(args.provider);
+  });
   handle(IPC.LlmTest, () => deps.testLlm());
   handle(IPC.LlmListModels, () => deps.listLlmModels());
   handle(IPC.SpeakText, (_e, args) => {

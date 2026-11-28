@@ -6,7 +6,7 @@
  * No Electron imports: fetch, the playback sink, clock, timers and logger are injected.
  * Never logs the spoken text.
  */
-import type { AssistantErrorCode } from '@shared/assistant';
+import type { AssistantErrorCode, CloudProvider } from '@shared/assistant';
 import { MAX_TTS_INPUT_CHARS } from '@shared/assistant';
 import type { LanguageCode } from '@shared/languages';
 import { languageByCode } from '@shared/languages';
@@ -26,6 +26,7 @@ export interface TtsPlaybackSink {
 export interface TtsServiceDeps {
   fetch: FetchLike;
   apiKey: () => string | undefined;
+  provider?: () => CloudProvider;
   devices: () => { toMeet?: string; headset?: string };
   prefs: () => { voice: string; model: string; monitor: boolean };
   /** Setup wizard/review owns the devices. */
@@ -51,6 +52,7 @@ export class TtsError extends Error {
 
 export const IDLE_CLOSE_MS = 30000;
 export const TTS_URL = 'https://api.openai.com/v1/audio/speech';
+export const GEMINI_TTS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 /** Margin after the computed playout end before an item counts as done. */
 export const PLAYOUT_MARGIN_MS = 300;
 
@@ -91,6 +93,53 @@ export function ttsInstructions(languageName: string): string {
     `intonation and rhythm, with no foreign accent. ` +
     `Friendly, confident and clear, at a natural conversational pace, like in a live call.`
   );
+}
+
+export function buildGeminiTtsBody(model: string, voice: string, text: string): object {
+  return {
+    model,
+    input: [{ type: 'user_input', content: [{ type: 'text', text }] }],
+    response_format: { type: 'audio' },
+    generation_config: { speech_config: [{ voice }] },
+  };
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+export function findAudioBase64(json: unknown): string[] {
+  const out: string[] = [];
+  const visit = (v: unknown, depth: number): void => {
+    if (depth > 8) return;
+    if (Array.isArray(v)) {
+      for (const x of v) visit(x, depth + 1);
+      return;
+    }
+    if (!isObj(v)) return;
+    const mime = String(v.mime_type ?? v.mimeType ?? '');
+    if (
+      typeof v.data === 'string' &&
+      v.data !== '' &&
+      (v.type === 'audio' || mime.startsWith('audio/'))
+    ) {
+      out.push(v.data);
+      return;
+    }
+    for (const [k, x] of Object.entries(v)) if (k !== 'data') visit(x, depth + 1);
+  };
+  visit(json, 0);
+  return out;
+}
+
+export function pcmFromAudio(bytes: Uint8Array): Uint8Array {
+  const tag = (at: number): string => String.fromCharCode(...bytes.subarray(at, at + 4));
+  if (bytes.length < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return bytes;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let at = 12; at + 8 <= bytes.length;) {
+    const size = view.getUint32(at + 4, true);
+    if (tag(at) === 'data') return bytes.subarray(at + 8, Math.min(bytes.length, at + 8 + size));
+    at += 8 + size + (size % 2);
+  }
+  return new Uint8Array(0);
 }
 
 interface QueueItem {
@@ -184,8 +233,9 @@ export class TtsService {
 
     // Checks before any request, in this order (spec §6.5).
     if (deps.busy()) throw this.fail('tts-busy-setup');
+    const gemini = deps.provider?.() === 'gemini';
     const key = deps.apiKey();
-    if (!key) throw this.fail('no-openai-key');
+    if (!key) throw this.fail(gemini ? 'no-gemini-key' : 'no-openai-key');
     const devices = deps.devices();
     const toMeet = devices.toMeet;
     if (!toMeet) throw this.fail('tts-no-device');
@@ -214,22 +264,6 @@ export class TtsService {
     }
 
     const startedAt = deps.now();
-    let res: FetchResponseLike;
-    try {
-      res = await deps.fetch(TTS_URL, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildTtsBody(prefs.model, prefs.voice, item.text, item.lang)),
-        signal,
-      });
-    } catch (e) {
-      if (aborted() || isAbortError(e)) throw abortError();
-      throw this.fail('tts-failed', undefined, 'network');
-    }
-    if (aborted()) throw abortError();
-    if (!res.ok) throw this.fail(res.status === 429 ? 'rate-limited' : 'tts-failed', res.status);
-    if (!res.body) throw this.fail('tts-failed', res.status, 'no-body');
-
     const chunker = new PcmStreamChunker();
     let firstPushAt: number | undefined;
     const push = (b64: string): void => {
@@ -246,31 +280,17 @@ export class TtsService {
       }
     };
 
-    const reader = res.body.getReader();
-    // Unblocks a pending read() on stopAll() even if the body ignores the fetch signal.
-    const cancelReader = (): void => {
-      reader.cancel().catch(() => undefined);
-    };
-    signal.addEventListener('abort', cancelReader, { once: true });
-    try {
-      for (;;) {
-        if (aborted()) throw abortError();
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (aborted()) throw abortError();
-        if (value) for (const chunk of chunker.push(value)) push(chunk);
-      }
-    } catch (e) {
-      reader.cancel().catch(() => undefined);
-      if (aborted() || isAbortError(e)) throw abortError();
-      throw this.fail('tts-failed', res.status, 'stream');
-    } finally {
-      signal.removeEventListener('abort', cancelReader);
-    }
+    const status = gemini
+      ? await this.fetchGemini(key, prefs, item.text, signal, aborted, (pcm) => {
+          for (const chunk of chunker.push(pcm)) push(chunk);
+        })
+      : await this.fetchOpenAi(key, prefs, item, signal, aborted, (pcm) => {
+          for (const chunk of chunker.push(pcm)) push(chunk);
+        });
     const tail = chunker.flush();
     if (tail) push(tail);
     if (aborted()) throw abortError();
-    if (firstPushAt === undefined) throw this.fail('tts-failed', res.status, 'empty');
+    if (firstPushAt === undefined) throw this.fail('tts-failed', status, 'empty');
 
     // Done = playout end, measured from the first push (not the last chunk, which would
     // add the download time).
@@ -283,6 +303,101 @@ export class TtsService {
       ms: deps.now() - startedAt,
       samples,
     });
+  }
+
+  private async fetchOpenAi(
+    key: string,
+    prefs: { voice: string; model: string },
+    item: QueueItem,
+    signal: AbortSignal,
+    aborted: () => boolean,
+    onPcm: (pcm: Uint8Array) => void,
+  ): Promise<number> {
+    let res: FetchResponseLike;
+    try {
+      res = await this.deps.fetch(TTS_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildTtsBody(prefs.model, prefs.voice, item.text, item.lang)),
+        signal,
+      });
+    } catch (e) {
+      if (aborted() || isAbortError(e)) throw abortError();
+      throw this.fail('tts-failed', undefined, 'network');
+    }
+    if (aborted()) throw abortError();
+    if (!res.ok) throw this.fail(res.status === 429 ? 'rate-limited' : 'tts-failed', res.status);
+    if (!res.body) throw this.fail('tts-failed', res.status, 'no-body');
+
+    const reader = res.body.getReader();
+    // Unblocks a pending read() on stopAll() even if the body ignores the fetch signal.
+    const cancelReader = (): void => {
+      reader.cancel().catch(() => undefined);
+    };
+    signal.addEventListener('abort', cancelReader, { once: true });
+    try {
+      for (;;) {
+        if (aborted()) throw abortError();
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (aborted()) throw abortError();
+        if (value) onPcm(value);
+      }
+    } catch (e) {
+      reader.cancel().catch(() => undefined);
+      if (aborted() || isAbortError(e)) throw abortError();
+      throw this.fail('tts-failed', res.status, 'stream');
+    } finally {
+      signal.removeEventListener('abort', cancelReader);
+    }
+    return res.status;
+  }
+
+  private async fetchGemini(
+    key: string,
+    prefs: { voice: string; model: string },
+    text: string,
+    signal: AbortSignal,
+    aborted: () => boolean,
+    onPcm: (pcm: Uint8Array) => void,
+  ): Promise<number> {
+    let res: FetchResponseLike;
+    try {
+      res = await this.deps.fetch(GEMINI_TTS_URL, {
+        method: 'POST',
+        headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildGeminiTtsBody(prefs.model, prefs.voice, text)),
+        signal,
+      });
+    } catch (e) {
+      if (aborted() || isAbortError(e)) throw abortError();
+      throw this.fail('tts-failed', undefined, 'network');
+    }
+    if (aborted()) throw abortError();
+    if (!res.ok) {
+      const code: AssistantErrorCode =
+        res.status === 429
+          ? 'rate-limited'
+          : res.status === 401 || res.status === 403
+            ? 'key-rejected'
+            : 'tts-failed';
+      throw this.fail(code, res.status);
+    }
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch (e) {
+      if (aborted() || isAbortError(e)) throw abortError();
+      throw this.fail('tts-failed', res.status, 'bad-json');
+    }
+    if (aborted()) throw abortError();
+    const parts = findAudioBase64(json);
+    if (parts.length === 0) throw this.fail('tts-failed', res.status, 'no-audio');
+    for (const b64 of parts) {
+      const pcm = pcmFromAudio(Buffer.from(b64, 'base64'));
+      if (pcm.length > 0) onPcm(pcm);
+    }
+    return res.status;
   }
 
   private fail(code: AssistantErrorCode, status?: number, reason?: string): TtsError {

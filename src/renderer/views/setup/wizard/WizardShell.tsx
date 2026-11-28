@@ -17,15 +17,17 @@ export function WizardShell({
     <div className="setup-shell">
       <SetupTitlebar titleSuffix={t('setup.title.suffix')} />
       <div className="setup-body">
-        <div className="setup-progress">
-          {Array.from({ length: totalSteps }).map((_, i) => (
-            <div
-              key={i}
-              className={`setup-progress__step${i + 1 < currentStep ? ' done' : ''}${i + 1 === currentStep ? ' active' : ''}`}
-            />
-          ))}
+        <div className="setup-body__inner">
+          <div className="setup-progress">
+            {Array.from({ length: totalSteps }).map((_, i) => (
+              <div
+                key={i}
+                className={`setup-progress__step${i + 1 < currentStep ? ' done' : ''}${i + 1 === currentStep ? ' active' : ''}`}
+              />
+            ))}
+          </div>
+          {children}
         </div>
-        {children}
       </div>
     </div>
   );

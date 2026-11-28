@@ -37,6 +37,7 @@ export interface LlmUsageReport {
 
 export interface UsageMeterDeps {
   onChange: (s: UsageSnapshot) => void;
+  translateUsdPerMin?: () => number;
   now?: () => number;
   setTimer?: typeof setTimeout;
   clearTimer?: typeof clearTimeout;
@@ -110,7 +111,7 @@ export class UsageMeter {
     for (const since of this.activeSince.values()) {
       const minutes = Math.max(0, now - since) / 60_000;
       s.translate.minutes += minutes;
-      s.translate.usd += minutes * TRANSLATE_USD_PER_MIN;
+      s.translate.usd += minutes * this.translateRate();
     }
     s.totalUsd = USAGE_SERVICES.reduce((sum, k) => sum + s[k].usd, 0);
     return s;
@@ -131,7 +132,11 @@ export class UsageMeter {
 
   private addTranslateMinutes(minutes: number): void {
     if (minutes <= 0) return;
-    this.add('translate', minutes * TRANSLATE_USD_PER_MIN, minutes, 0);
+    this.add('translate', minutes * this.translateRate(), minutes, 0);
+  }
+
+  private translateRate(): number {
+    return this.deps.translateUsdPerMin?.() ?? TRANSLATE_USD_PER_MIN;
   }
 
   private add(service: UsageService, usd: number, minutes: number, calls: number): void {

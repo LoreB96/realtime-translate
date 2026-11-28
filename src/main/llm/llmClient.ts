@@ -3,7 +3,7 @@
  * No Electron imports: fetch, timers, clock and logger are injected.
  * Never logs messages, prompts or response content.
  */
-import { isOpenAiHost, type ReasoningEffort } from '../../shared/assistant';
+import { isGeminiHost, isOpenAiHost, type ReasoningEffort } from '../../shared/assistant';
 import type { LlmPurpose } from '../../shared/usage';
 import type { FetchLike, FetchResponseLike } from '../util/fetchLike';
 import type { Logger } from '../util/logger';
@@ -308,6 +308,7 @@ export class LlmClient {
    */
   private requireKey(cfg: LlmConfig): void {
     if (isOpenAiHost(cfg.baseUrl) && !cfg.apiKey) throw new LlmError('no-openai-key');
+    if (isGeminiHost(cfg.baseUrl) && !cfg.apiKey) throw new LlmError('no-gemini-key');
   }
 
   private headers(cfg: LlmConfig): Record<string, string> {

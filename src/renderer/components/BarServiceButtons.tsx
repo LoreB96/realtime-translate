@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { providerLabel } from '../../shared/assistant';
 import { useT } from '../../shared/i18n/I18nProvider';
 import { formatUsd } from '../../shared/usage';
 import type { BarServices } from '../state/useBarServices';
@@ -18,15 +19,16 @@ export function BarServiceButtons({
   const { prefs, context, savePrefs } = services;
   if (!prefs) return null;
 
-  const hasKey = context?.hasOpenAiKey ?? true;
+  const hasKey = context?.hasProviderKey ?? true;
   const sttOn = prefs.sttEngine !== 'off';
   const translating = context?.translating ?? false;
+  const provider = providerLabel(prefs.provider);
   const sttTitle = !hasKey
-    ? t('bar.tooltip.transcribeNoKey')
+    ? t('bar.tooltip.transcribeNoKey', { provider })
     : translating
       ? t('bar.tooltip.transcribeIncluded')
       : sttOn
-        ? t('bar.tooltip.transcribeOn')
+        ? t('bar.tooltip.transcribeOn', { provider })
         : t('bar.tooltip.transcribeOff');
   const suggestOn = prefs.suggestionsEnabled;
 
@@ -39,7 +41,7 @@ export function BarServiceButtons({
         disabled={!hasKey && !sttOn}
         title={sttTitle}
         aria-label={sttTitle}
-        onClick={(): void => savePrefs({ sttEngine: sttOn ? 'off' : 'openai' })}
+        onClick={(): void => savePrefs({ sttEngine: sttOn ? 'off' : prefs.provider })}
       >
         {/* captions */}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

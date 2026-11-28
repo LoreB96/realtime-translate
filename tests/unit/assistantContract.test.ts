@@ -10,14 +10,18 @@ import {
   isAssistantErrorCode,
   isAssistantPrefsPatch,
   isExportArgs,
+  isGeminiHost,
   isLlmKeyArgs,
   isLoopbackHost,
+  isProviderKeyArgs,
+  isProviderKeyIdArgs,
   isOpenAiHost,
   isReasoningEffort,
   isSpeakArgs,
   isValidBaseUrl,
   joinDelta,
   mergeAssistantPrefs,
+  providerLabel,
   resolveAssistantPrefs,
   selectLlmKey,
   speakerOf,
@@ -37,23 +41,25 @@ describe('assistant defaults', () => {
       llm: {
         preset: 'openai',
         baseUrl: 'https://api.openai.com/v1',
-        model: 'gpt-5-mini',
-        reasoningEffort: 'minimal',
+        model: 'gpt-6-luna',
+        reasoningEffort: 'none',
       },
       ttsVoice: 'cedar',
+      ttsGeminiVoice: 'Charon',
       ttsModel: 'gpt-4o-mini-tts',
       ttsMonitor: false,
       suggestionsEnabled: true,
       autoSuggest: true,
       transcriptOpenOnLaunch: false,
+      provider: 'openai',
     });
     expect(DEFAULT_TRANSCRIPT_WINDOW).toEqual({ width: 420, height: 640, alwaysOnTop: false });
-    expect(STT_ENGINES).toEqual(['off', 'openai']);
+    expect(STT_ENGINES).toEqual(['off', 'openai', 'gemini']);
   });
 
-  it('lists all 14 error codes, none of them M7-only', () => {
-    expect(ASSISTANT_ERROR_CODES).toHaveLength(14);
-    expect(new Set(ASSISTANT_ERROR_CODES).size).toBe(14);
+  it('lists all 16 error codes, none of them M7-only', () => {
+    expect(ASSISTANT_ERROR_CODES).toHaveLength(16);
+    expect(new Set(ASSISTANT_ERROR_CODES).size).toBe(16);
     expect(ASSISTANT_ERROR_CODES).not.toContain('stt-model-download-failed');
     expect(isAssistantErrorCode('llm-auth')).toBe(true);
     expect(isAssistantErrorCode('nope')).toBe(false);
@@ -70,7 +76,33 @@ describe('resolveAssistantPrefs', () => {
   it('does not share the default llm object', () => {
     const r = resolveAssistantPrefs(undefined);
     r.llm.model = 'changed';
-    expect(DEFAULT_ASSISTANT_PREFS.llm.model).toBe('gpt-5-mini');
+    expect(DEFAULT_ASSISTANT_PREFS.llm.model).toBe('gpt-6-luna');
+  });
+
+  it('migrates the retired gpt-5-mini on OpenAI to the current default', () => {
+    const r = resolveAssistantPrefs({
+      llm: {
+        preset: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-5-mini',
+        reasoningEffort: 'minimal',
+      },
+    });
+    expect(r.llm).toEqual(DEFAULT_ASSISTANT_PREFS.llm);
+    const low = resolveAssistantPrefs({
+      llm: { preset: 'openai', model: 'gpt-5-mini', reasoningEffort: 'low' },
+    });
+    expect(low.llm).toEqual({ ...DEFAULT_ASSISTANT_PREFS.llm, reasoningEffort: 'low' });
+    const local = resolveAssistantPrefs({
+      llm: {
+        preset: 'custom',
+        baseUrl: 'http://127.0.0.1:1234/v1',
+        model: 'gpt-5-mini',
+        reasoningEffort: 'minimal',
+      },
+    });
+    expect(local.llm.model).toBe('gpt-5-mini');
+    expect(local.llm.reasoningEffort).toBe('minimal');
   });
 
   it('keeps valid values', () => {
@@ -96,6 +128,8 @@ describe('resolveAssistantPrefs', () => {
     const r = resolveAssistantPrefs(
       stored({
         sttEngine: 'local',
+        provider: 'deepl',
+        ttsGeminiVoice: 'Bad Voice!',
         whisperModel: 'whisper-small',
         sttOpenAiModel: 'm'.repeat(101),
         ttsVoice: 'Bad Voice!',
@@ -153,6 +187,14 @@ describe('isAssistantPrefsPatch', () => {
   it('accepts valid patches', () => {
     expect(isAssistantPrefsPatch({})).toBe(true);
     expect(isAssistantPrefsPatch({ sttEngine: 'openai', ttsVoice: 'cedar' })).toBe(true);
+    expect(
+      isAssistantPrefsPatch({
+        sttEngine: 'gemini',
+        provider: 'gemini',
+        ttsGeminiVoice: 'Orus',
+        llm: { preset: 'gemini' },
+      }),
+    ).toBe(true);
     expect(isAssistantPrefsPatch({ llm: { model: '', baseUrl: '' } })).toBe(true);
     expect(
       isAssistantPrefsPatch({
@@ -171,6 +213,9 @@ describe('isAssistantPrefsPatch', () => {
     expect(isAssistantPrefsPatch([])).toBe(false);
     expect(isAssistantPrefsPatch({ sttEngine: 'local' })).toBe(false);
     expect(isAssistantPrefsPatch({ sttEngine: undefined })).toBe(false);
+    expect(isAssistantPrefsPatch({ sttEngine: 'elevenlabs' })).toBe(false);
+    expect(isAssistantPrefsPatch({ provider: 'deepl' })).toBe(false);
+    expect(isAssistantPrefsPatch({ ttsGeminiVoice: 'Bad Voice!' })).toBe(false);
     expect(isAssistantPrefsPatch({ autoSuggest: 'true' })).toBe(false);
     expect(isAssistantPrefsPatch({ ttsVoice: 'UPPER' })).toBe(false);
     expect(isAssistantPrefsPatch({ ttsModel: '' })).toBe(false);
@@ -218,6 +263,19 @@ describe('IPC argument guards', () => {
     expect(isLlmKeyArgs({ value: '' })).toBe(false);
     expect(isLlmKeyArgs({ value: 'k'.repeat(301) })).toBe(false);
     expect(isLlmKeyArgs({ value: 1 })).toBe(false);
+  });
+
+  it('isProviderKeyArgs / isProviderKeyIdArgs', () => {
+    expect(isProviderKeyArgs({ provider: 'gemini', value: 'k' })).toBe(true);
+    expect(isProviderKeyArgs({ provider: 'gemini', value: 'k'.repeat(300) })).toBe(true);
+    expect(isProviderKeyArgs({ provider: 'elevenlabs', value: 'k' })).toBe(false);
+    expect(isProviderKeyArgs({ provider: 'openai', value: 'k' })).toBe(false);
+    expect(isProviderKeyArgs({ provider: 'gemini', value: '' })).toBe(false);
+    expect(isProviderKeyArgs({ provider: 'gemini', value: 'k'.repeat(301) })).toBe(false);
+    expect(isProviderKeyIdArgs({ provider: 'gemini' })).toBe(true);
+    expect(isProviderKeyIdArgs({ provider: 'elevenlabs' })).toBe(false);
+    expect(isProviderKeyIdArgs({ provider: 'llm' })).toBe(false);
+    expect(isProviderKeyIdArgs('gemini')).toBe(false);
   });
 
   it('isAlwaysOnTopArgs', () => {
@@ -272,6 +330,25 @@ describe('URL and key helpers', () => {
     expect(selectLlmKey('https://evil.example/v1', 'sk-x', undefined)).toBeUndefined();
   });
 
+  it('selectLlmKey sends the Gemini key only to the Gemini host', () => {
+    const gemini = 'https://generativelanguage.googleapis.com/v1beta/openai';
+    expect(selectLlmKey(gemini, 'sk-x', undefined, 'gm')).toBe('gm');
+    expect(selectLlmKey(gemini, 'sk-x', 'k', undefined)).toBe('k');
+    expect(selectLlmKey('https://api.openai.com/v1', 'sk-x', undefined, 'gm')).toBe('sk-x');
+    expect(selectLlmKey('https://evil.example/v1', 'sk-x', undefined, 'gm')).toBeUndefined();
+    expect(
+      selectLlmKey('http://generativelanguage.googleapis.com/v1beta', 'sk-x', undefined, 'gm'),
+    ).toBeUndefined();
+  });
+
+  it('isGeminiHost and providerLabel', () => {
+    expect(isGeminiHost('https://generativelanguage.googleapis.com/v1beta/openai')).toBe(true);
+    expect(isGeminiHost('https://generativelanguage.googleapis.com:8443/v1beta')).toBe(false);
+    expect(isGeminiHost('https://generativelanguage.googleapis.com.evil.io/v1')).toBe(false);
+    expect(providerLabel('gemini')).toBe('Gemini');
+    expect(providerLabel('openai')).toBe('OpenAI');
+  });
+
   it('presets use 127.0.0.1 for local servers', () => {
     expect(isLoopbackHost(LLM_PRESETS.ollama.baseUrl)).toBe(true);
     expect(LLM_PRESETS.ollama.baseUrl).toContain('127.0.0.1');
@@ -315,5 +392,14 @@ describe('text helpers', () => {
     expect(joinDelta('Fine.', ' Next')).toBe('Fine. Next');
     expect(joinDelta('3.', '5')).toBe('3.5');
     expect(joinDelta('好。', '世界')).toBe('好。世界');
+  });
+
+  it('joinDelta adds the space a new chunk lacks after a comma or a closing quote', () => {
+    expect(joinDelta('e tu?"', 'In italiano')).toBe('e tu?" In italiano');
+    expect(joinDelta('dire,', 'Sto')).toBe('dire, Sto');
+    expect(joinDelta('(ok.)', 'Poi')).toBe('(ok.) Poi');
+    expect(joinDelta('dire,', ' Sto')).toBe('dire, Sto');
+    expect(joinDelta('ore 10:', '30')).toBe('ore 10:30');
+    expect(joinDelta("l'", 'acqua')).toBe("l'acqua");
   });
 });

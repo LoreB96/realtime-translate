@@ -65,9 +65,9 @@ function setup(opts: { noKey?: boolean; failTapFor?: string } = {}) {
   };
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const svc = new SttService({
-    engines: { openai },
+    engines: { openai, gemini: openai },
     tap,
-    models: () => ({ openai: model }),
+    models: () => ({ openai: model, gemini: model }),
     onSegment: (s) => segments.push(s),
     onStatus: (s) => statuses.push(s),
     now: () => 0,

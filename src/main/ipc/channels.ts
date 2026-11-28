@@ -19,6 +19,7 @@ import type {
   AssistantErrorScope,
   AssistantPrefs,
   AssistantPrefsPatch,
+  ProviderKeyId,
   SpeakArgs,
   SttStatus,
   SuggestionsState,
@@ -90,6 +91,9 @@ export interface IpcInvokeMap {
   [IPC.LlmKeyGetHint]: { args: void; result: string | undefined };
   [IPC.LlmKeySet]: { args: { value: string }; result: void };
   [IPC.LlmKeyClear]: { args: void; result: void };
+  [IPC.ProviderKeyGetHint]: { args: { provider: ProviderKeyId }; result: string | undefined };
+  [IPC.ProviderKeySet]: { args: { provider: ProviderKeyId; value: string }; result: void };
+  [IPC.ProviderKeyClear]: { args: { provider: ProviderKeyId }; result: void };
   [IPC.LlmTest]: { args: void; result: LlmTestResult };
   [IPC.LlmListModels]: { args: void; result: LlmModelsResult };
   [IPC.SpeakText]: { args: SpeakArgs; result: { entryId: string } };

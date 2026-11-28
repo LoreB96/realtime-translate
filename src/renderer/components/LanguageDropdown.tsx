@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { useState } from 'react';
 import { SUPPORTED_LOCALES, type Locale } from '../../shared/i18n';
 
-const LABELS: Record<Locale, { flag: string; name: string }> = {
+export const LOCALE_LABELS: Record<Locale, { flag: string; name: string }> = {
   'pt-BR': { flag: '🇧🇷', name: 'Português' },
   'en-US': { flag: '🇺🇸', name: 'English' },
   'it-IT': { flag: '🇮🇹', name: 'Italiano' },
@@ -16,7 +16,7 @@ export function LanguageDropdown({
   onChange: (next: Locale) => void;
 }): JSX.Element {
   const [open, setOpen] = useState(false);
-  const cur = LABELS[current] ?? LABELS['en-US']; // defensive: fall back if a stray locale slips into prefs
+  const cur = LOCALE_LABELS[current] ?? LOCALE_LABELS['en-US']; // defensive: fall back if a stray locale slips into prefs
   return (
     <div className="lang-dropdown">
       <button
@@ -45,7 +45,7 @@ export function LanguageDropdown({
                 setOpen(false);
               }}
             >
-              {LABELS[loc].flag} {LABELS[loc].name}
+              {LOCALE_LABELS[loc].flag} {LOCALE_LABELS[loc].name}
             </button>
           ))}
         </div>

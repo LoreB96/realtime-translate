@@ -5,27 +5,36 @@
  * Prices are OpenAI list prices in USD as of 2026-10 (see docs/QA-CHECKLIST.md, M6 notes).
  * They are estimates: the OpenAI usage dashboard is the authority. Change them here only.
  */
-import { isOpenAiHost } from './assistant';
+import { isGeminiHost, isOpenAiHost, type CloudProvider } from './assistant';
 
 /** gpt-realtime-translate: USD per session-minute, per direction. */
 export const TRANSLATE_USD_PER_MIN = 0.034;
+export const GEMINI_TRANSLATE_USD_PER_MIN = 0.0368;
+
+export function translateUsdPerMin(provider: CloudProvider): number {
+  return provider === 'gemini' ? GEMINI_TRANSLATE_USD_PER_MIN : TRANSLATE_USD_PER_MIN;
+}
 
 /** Realtime transcription: USD per minute of audio sent (only speech passes the gate). */
 export const STT_USD_PER_MIN: Readonly<Record<string, number>> = {
   'gpt-4o-mini-transcribe': 0.003,
   'gpt-4o-transcribe': 0.006,
   'gpt-live-transcribe': 0.017,
+  'gemini-3.5-transcribe-live': 0.009,
 };
 const STT_FALLBACK_USD_PER_MIN = 0.006;
 
 /** Text to speech: USD per minute of generated audio ($12 / 1M audio tokens). */
 export const TTS_USD_PER_MIN: Readonly<Record<string, number>> = {
   'gpt-4o-mini-tts': 0.015,
+  'gemini-3.8-flash-tts': 0.0135,
 };
 const TTS_FALLBACK_USD_PER_MIN = 0.015;
 
 /** Chat models: USD per 1M tokens, input and output. */
 export const LLM_USD_PER_MTOK: Readonly<Record<string, { in: number; out: number }>> = {
+  'gpt-6-luna': { in: 0.1, out: 0.5 },
+  'gpt-6.1-terra': { in: 1, out: 5 },
   'gpt-5': { in: 1.25, out: 10 },
   'gpt-5-mini': { in: 0.25, out: 2 },
   'gpt-5-nano': { in: 0.05, out: 0.4 },
@@ -35,6 +44,12 @@ export const LLM_USD_PER_MTOK: Readonly<Record<string, { in: number; out: number
   'gpt-4o': { in: 2.5, out: 10 },
   'gpt-4o-mini': { in: 0.15, out: 0.6 },
 };
+export const GEMINI_LLM_USD_PER_MTOK: Readonly<Record<string, { in: number; out: number }>> = {
+  'gemini-3.8-flash': { in: 0.75, out: 3.75 },
+  'gemini-3.6-flash': { in: 0.75, out: 3.75 },
+  'gemini-3.5-flash-lite': { in: 0.3, out: 2.5 },
+};
+const GEMINI_LLM_FALLBACK = { in: 0.75, out: 3.75 };
 /** Unknown OpenAI model: priced like gpt-5-mini and flagged as estimated. */
 const LLM_FALLBACK = { in: 0.25, out: 2 };
 
@@ -62,6 +77,12 @@ export function ttsUsdPerMin(model: string): number {
 
 /** Price of a chat model; models on non-OpenAI servers (Ollama, LM Studio…) are free. */
 export function llmPrice(baseUrl: string, model: string): LlmPrice {
+  if (isGeminiHost(baseUrl)) {
+    const g = GEMINI_LLM_USD_PER_MTOK[model];
+    return g
+      ? { ...g, paid: true, guessed: false }
+      : { ...GEMINI_LLM_FALLBACK, paid: true, guessed: true };
+  }
   if (!isOpenAiHost(baseUrl)) return { in: 0, out: 0, paid: false, guessed: false };
   // Dated snapshots ('gpt-5-mini-2025-08-07') price like their base model.
   const known =
@@ -74,7 +95,11 @@ export function llmPrice(baseUrl: string, model: string): LlmPrice {
     : { ...LLM_FALLBACK, paid: true, guessed: true };
 }
 
-export function llmCallUsd(price: LlmPrice, promptTokens: number, completionTokens: number): number {
+export function llmCallUsd(
+  price: LlmPrice,
+  promptTokens: number,
+  completionTokens: number,
+): number {
   return (promptTokens * price.in + completionTokens * price.out) / 1_000_000;
 }
 
@@ -144,6 +169,7 @@ const SUGGEST_TOKENS = { in: 2500, out: 600 };
 const SPEAK_TOKENS_PER_MIN = { in: 400, out: 300 };
 
 export function hourlyEstimates(p: {
+  provider?: CloudProvider;
   sttModel: string;
   ttsModel: string;
   llmBaseUrl: string;
@@ -151,7 +177,7 @@ export function hourlyEstimates(p: {
 }): HourlyEstimates {
   const llm = llmPrice(p.llmBaseUrl, p.llmModel);
   return {
-    translate: 2 * TRANSLATE_USD_PER_MIN * 60,
+    translate: 2 * translateUsdPerMin(p.provider ?? 'openai') * 60,
     transcribe: 2 * sttUsdPerMin(p.sttModel) * 60,
     suggest: 60 * llmCallUsd(llm, SUGGEST_TOKENS.in, SUGGEST_TOKENS.out),
     voicePerMin:

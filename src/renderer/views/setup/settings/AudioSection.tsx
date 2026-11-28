@@ -1,9 +1,11 @@
 import { useEffect, useState, type JSX } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { useT } from '../../../../shared/i18n/I18nProvider';
 import { rt } from '../../../ipc/client';
 import { useStore } from '../../../state/store';
 import { bothCablesPresent } from '../shared/cables';
 import { CallDeviceNames } from '../shared/CallDeviceNames';
+import { Badge, Banner, Card, logError } from '../shared/controls';
 import { MeetGuide } from '../shared/MeetGuide';
 import { useCallDeviceLabels } from '../shared/useCallDeviceLabels';
 import { DeviceField } from '../wizard/Step4Devices';
@@ -17,8 +19,15 @@ export function AudioSection(): JSX.Element {
   const labels = useCallDeviceLabels();
   const {
     devices,
-    selectedMic, selectedToMeet, selectedFromMeet, selectedHeadset,
-    setDevices, setSelectedMic, setSelectedToMeet, setSelectedFromMeet, setSelectedHeadset,
+    selectedMic,
+    selectedToMeet,
+    selectedFromMeet,
+    selectedHeadset,
+    setDevices,
+    setSelectedMic,
+    setSelectedToMeet,
+    setSelectedFromMeet,
+    setSelectedHeadset,
   } = useStore();
   const [scanning, setScanning] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -30,8 +39,7 @@ export function AudioSection(): JSX.Element {
       // Main may have re-found a saved device under a new id while listing: show it.
       await useStore.getState().hydrate();
     } catch (e) {
-      // eslint-disable-next-line no-console
-      console.error('[settings] listDevices failed', e);
+      logError('settings', 'listDevices', e);
     } finally {
       setScanning(false);
     }
@@ -46,76 +54,92 @@ export function AudioSection(): JSX.Element {
   const placeholder = t('setup.devices.selectPlaceholder');
   const recommended = t('setup.devices.recommended');
 
-  // The cables are listed apart from inputs/outputs; merge them back so they are selectable.
-  const withCable = (
-    list: { deviceId: string; label: string }[],
-    cable: { deviceId: string; label: string } | undefined,
-  ): { deviceId: string; label: string }[] =>
-    !cable || list.some((o) => o.deviceId === cable.deviceId) ? list : [cable, ...list];
-  const toMeetOptions = withCable(devices?.outputs ?? [], devices?.cableA?.playback);
-  const fromMeetOptions = withCable(devices?.inputs ?? [], devices?.cableB?.recording);
+  const toMeetOptions = devices?.cableA?.playback ? [devices.cableA.playback] : [];
+  const fromMeetOptions = devices?.cableB?.recording ? [devices.cableB.recording] : [];
 
   const staleCables =
-    Boolean(devices?.cableA?.playback && selectedToMeet && selectedToMeet !== devices.cableA.playback.deviceId) ||
-    Boolean(devices?.cableB?.recording && selectedFromMeet && selectedFromMeet !== devices.cableB.recording.deviceId);
+    Boolean(
+      devices?.cableA?.playback &&
+      selectedToMeet &&
+      selectedToMeet !== devices.cableA.playback.deviceId,
+    ) ||
+    Boolean(
+      devices?.cableB?.recording &&
+      selectedFromMeet &&
+      selectedFromMeet !== devices.cableB.recording.deviceId,
+    );
 
   return (
     <>
-      <div className="trouble-callout">{t('settings.audio.liveNote')}</div>
+      <Banner tone="info" role="note">
+        {t('settings.audio.liveNote')}
+      </Banner>
 
-      <section className="trouble-section">
-        <h2 className="trouble-section__title">{t('settings.audio.cables')}</h2>
-        <div className="settings-row">
-          {cablesOk === null ? (
-            <span className="settings-status">{t('setup.cables.detecting')}</span>
-          ) : (
-            <span className={`settings-status settings-status--${cablesOk ? 'ok' : 'warn'}`}>
-              {cablesOk ? t('review.section.cablesOk') : t('review.section.cablesMissing')}
-            </span>
-          )}
-          <div className="settings-row__actions">
-            {cablesOk === false && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={(): void => {
-                  void rt.openExternalUrl('https://vb-audio.com/Cable/index.htm#DownloadCableAB');
-                }}
-              >
-                {t('setup.cables.downloadButton')}
-              </button>
+      <Card
+        title={t('settings.audio.cables')}
+        desc={t('settings.audio.cablesDesc')}
+        aside={
+          <div className="btn-group">
+            {cablesOk === null ? (
+              <Badge tone="neutral">{t('setup.cables.detecting')}</Badge>
+            ) : (
+              <Badge tone={cablesOk ? 'ok' : 'warn'} dot>
+                {t(cablesOk ? 'settings.audio.cablesOk' : 'settings.audio.cablesMissing')}
+              </Badge>
             )}
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary btn-sm"
               disabled={scanning}
-              onClick={(): void => { void scan(); }}
-            >
-              {t('review.section.rescan')}
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="trouble-section">
-        <h2 className="trouble-section__title">{t('settings.audio.devices')}</h2>
-        {staleCables && (
-          <div className="setup-stale-banner">
-            <span>⚠ {t('setup.devices.staleCableWarning')}</span>
-            <button
-              type="button"
-              className="btn btn-ghost"
               onClick={(): void => {
-                if (devices?.cableA?.playback) setSelectedToMeet(devices.cableA.playback.deviceId);
-                if (devices?.cableB?.recording) setSelectedFromMeet(devices.cableB.recording.deviceId);
+                void scan();
               }}
             >
-              {t('setup.devices.useRecommended')}
+              <RefreshCw
+                size={13}
+                className={scanning ? 'icon-spin' : undefined}
+                aria-hidden="true"
+              />
+              {t('settings.audio.rescan')}
             </button>
           </div>
+        }
+      >
+        {cablesOk === false ? (
+          <ol className="steps-list">
+            <li>{t('setup.cables.installStep1')}</li>
+            <li>{t('setup.cables.installStep2')}</li>
+            <li>{t('setup.cables.installStep3')}</li>
+            <li>{t('setup.cables.installStep4')}</li>
+          </ol>
+        ) : null}
+      </Card>
+
+      <Card title={t('settings.audio.devices')} desc={t('settings.audio.devicesDesc')}>
+        {staleCables && (
+          <Banner
+            tone="warning"
+            action={
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={(): void => {
+                  if (devices?.cableA?.playback)
+                    setSelectedToMeet(devices.cableA.playback.deviceId);
+                  if (devices?.cableB?.recording)
+                    setSelectedFromMeet(devices.cableB.recording.deviceId);
+                }}
+              >
+                {t('setup.devices.useRecommended')}
+              </button>
+            }
+          >
+            {t('setup.devices.staleCableWarning')}
+          </Banner>
         )}
-        <div className="settings-devices">
+        <div className="device-grid">
           <DeviceField
+            id="dev-mic"
             label={t('setup.devices.mic')}
             hint={t('setup.devices.micHint')}
             value={selectedMic}
@@ -124,6 +148,7 @@ export function AudioSection(): JSX.Element {
             placeholder={placeholder}
           />
           <DeviceField
+            id="dev-headset"
             label={t('setup.devices.headset')}
             hint={t('setup.devices.headsetHint')}
             value={selectedHeadset}
@@ -132,6 +157,7 @@ export function AudioSection(): JSX.Element {
             placeholder={placeholder}
           />
           <DeviceField
+            id="dev-to-meet"
             label={t('setup.devices.toMeet')}
             hint={t('setup.devices.toMeetHint')}
             value={selectedToMeet}
@@ -142,6 +168,7 @@ export function AudioSection(): JSX.Element {
             recommendedLabel={recommended}
           />
           <DeviceField
+            id="dev-from-meet"
             label={t('setup.devices.fromMeet')}
             hint={t('setup.devices.fromMeetHint')}
             value={selectedFromMeet}
@@ -152,26 +179,36 @@ export function AudioSection(): JSX.Element {
             recommendedLabel={recommended}
           />
         </div>
-      </section>
+      </Card>
 
-      <section className="trouble-section">
-        <h2 className="trouble-section__title">{t('settings.audio.callApp')}</h2>
-        <CallDeviceNames mic={labels.mic} speaker={labels.speaker} heading={t('setup.meet.devicesHeading')} />
-        <button
-          type="button"
-          className="btn btn-secondary"
-          aria-expanded={guideOpen}
-          onClick={(): void => setGuideOpen((v) => !v)}
-        >
-          {guideOpen ? t('settings.audio.hideGuide') : t('settings.audio.showGuide')}
-        </button>
+      <Card
+        title={t('settings.audio.callApp')}
+        desc={t('settings.audio.callAppDesc')}
+        aside={
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-expanded={guideOpen}
+            onClick={(): void => setGuideOpen((v) => !v)}
+          >
+            {guideOpen ? t('settings.audio.hideGuide') : t('settings.audio.showGuide')}
+          </button>
+        }
+      >
+        <CallDeviceNames
+          mic={labels.mic}
+          speaker={labels.speaker}
+          heading={t('setup.meet.devicesHeading')}
+        />
         {guideOpen && (
-          <div className="settings-guide">
-            <div className="trouble-banner trouble-banner--warning" role="note">{t('setup.meet.noiseWarning')}</div>
+          <div className="stack">
+            <Banner tone="warning" role="note">
+              {t('setup.meet.noiseWarning')}
+            </Banner>
             <MeetGuide mic={labels.mic} speaker={labels.speaker} />
           </div>
         )}
-      </section>
+      </Card>
     </>
   );
 }

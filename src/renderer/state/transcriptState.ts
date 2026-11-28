@@ -44,7 +44,8 @@ export function initialTranscriptState(prefs: AssistantPrefs): TranscriptViewSta
     context: {
       langs: { user: 'en', them: 'en' },
       translating: false,
-      hasOpenAiKey: false,
+      provider: prefs.provider,
+      hasProviderKey: false,
       hasToMeetDevice: false,
       setupBusy: false,
     },
@@ -121,13 +122,13 @@ export function displayLines(e: TranscriptEntry): { primary: string; secondary: 
   };
 }
 
-export type HeaderStatus = 'translating' | 'sttOpenai' | 'off' | 'error'; // M7 adds 'sttLocal' | 'loadingModel' | 'behind'
+export type HeaderStatus = 'translating' | 'sttOpenai' | 'sttGemini' | 'off' | 'error'; // M7 adds 'sttLocal' | 'loadingModel' | 'behind'
 
 /** Precedence: translating → error → sttOpenai → off. */
 export function headerStatus(s: TranscriptViewState): HeaderStatus {
   if (s.context.translating) return 'translating';
   if (s.stt.state === 'error') return 'error';
-  if (s.prefs.sttEngine === 'openai') return 'sttOpenai';
+  if (s.prefs.sttEngine !== 'off') return s.prefs.provider === 'gemini' ? 'sttGemini' : 'sttOpenai';
   return 'off';
 }
 

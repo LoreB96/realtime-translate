@@ -3,10 +3,14 @@ import { useT } from '../../../../shared/i18n/I18nProvider';
 import { ConfirmModal } from '../../../components/ConfirmModal';
 import { rt } from '../../../ipc/client';
 import { useStore } from '../../../state/store';
+import { Badge, Banner } from '../shared/controls';
 import { navigate } from '../shared/useHashRoute';
 
 type TestStatus = 'idle' | 'running' | 'passed' | 'failed';
-interface Result { status: TestStatus; reason?: string }
+interface Result {
+  status: TestStatus;
+  reason?: string;
+}
 
 /**
  * Loads a bundled test WAV (24kHz mono PCM16) and returns 50ms PCM-only chunks
@@ -75,11 +79,12 @@ export function Step6TestTranslation({ mode }: { mode?: 'edit' | undefined }): J
 
       offTestAudio = rt.onTestAudio('A', (b64) => {
         audioReceived = true;
-        rt.testRoutePlayback({ direction: 'A', deviceId: selectedToMeet, base64: b64 })
-          .catch((err: unknown) => {
+        rt.testRoutePlayback({ direction: 'A', deviceId: selectedToMeet, base64: b64 }).catch(
+          (err: unknown) => {
             // eslint-disable-next-line no-console
             console.error('[step6] testRoutePlayback A failed', err);
-          });
+          },
+        );
       });
 
       for (const chunk of chunks) {
@@ -134,11 +139,12 @@ export function Step6TestTranslation({ mode }: { mode?: 'edit' | undefined }): J
 
       offTestAudio = rt.onTestAudio('B', (b64) => {
         audioReceived = true;
-        rt.testRoutePlayback({ direction: 'B', deviceId: selectedHeadset, base64: b64 })
-          .catch((err: unknown) => {
+        rt.testRoutePlayback({ direction: 'B', deviceId: selectedHeadset, base64: b64 }).catch(
+          (err: unknown) => {
             // eslint-disable-next-line no-console
             console.error('[step6] testRoutePlayback B failed', err);
-          });
+          },
+        );
       });
 
       for (const chunk of chunks) {
@@ -183,31 +189,12 @@ export function Step6TestTranslation({ mode }: { mode?: 'edit' | undefined }): J
     setConfirmOpen(false);
   };
 
-  const back = (): void => {
-    navigate(mode === 'edit' ? { kind: 'settings', section: 'audio' } : { kind: 'wizard', step: 5 });
-  };
-
-  const concluir = async (): Promise<void> => {
-    if (mode === 'edit') {
-      navigate({ kind: 'settings', section: 'audio' });
-      return;
-    }
-    await rt.markSetupComplete();
-  };
-
   const allPassed = resA.status === 'passed' && resB.status === 'passed';
   const canFinish = allPassed || skipped;
 
-  return (
+  const tests = (
     <>
-      {/* In Settings the section header replaces the wizard's step counter. */}
-      {mode !== 'edit' && (
-        <div className="setup-step-meta">{t('setup.stepLabel', { n: 6, total: 6 })} — {t('setup.test.label')}</div>
-      )}
-      <h1 className="setup-heading">{t('setup.test.heading')}</h1>
-      <p className="setup-sub">{t('setup.test.sub')}</p>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 24 }}>
+      <div className="test-grid">
         <TestCard
           name={t('setup.test.directionA')}
           explain={t('setup.test.directionAExplain')}
@@ -223,27 +210,6 @@ export function Step6TestTranslation({ mode }: { mode?: 'edit' | undefined }): J
           onRun={runB}
         />
       </div>
-
-      {skipped && !allPassed && (
-        <div style={{ padding: 10, background: 'rgba(245,158,11,0.1)', color: 'var(--warning)', borderRadius: 6, fontSize: 12, marginBottom: 16 }}>
-          {t('setup.test.skipWarning')}
-        </div>
-      )}
-
-      <div className="setup-footer">
-        <button className="btn btn-ghost" onClick={back}>{t('common.back')}</button>
-        <div style={{ display: 'flex', gap: 8 }}>
-          {!allPassed && !skipped && (
-            <button className="btn btn-ghost" onClick={(): void => setSkipped(true)}>
-              {t('setup.test.skip')}
-            </button>
-          )}
-          <button className="btn btn-primary" disabled={!canFinish} onClick={(): void => { void concluir(); }}>
-            {mode === 'edit' ? t('common.close') : t('setup.test.finish')}
-          </button>
-        </div>
-      </div>
-
       <ConfirmModal
         open={confirmOpen}
         message={t('setup.test.confirmHeardPt')}
@@ -254,10 +220,58 @@ export function Step6TestTranslation({ mode }: { mode?: 'edit' | undefined }): J
       />
     </>
   );
+
+  // In Settings the section header and navigation come from the Settings shell.
+  if (mode === 'edit') return tests;
+
+  return (
+    <>
+      <div className="setup-step-meta">
+        {t('setup.stepLabel', { n: 6, total: 6 })} — {t('setup.test.label')}
+      </div>
+      <h1 className="setup-heading">{t('setup.test.heading')}</h1>
+      <p className="setup-sub">{t('setup.test.sub')}</p>
+
+      {tests}
+
+      {skipped && !allPassed && <Banner tone="warning">{t('setup.test.skipWarning')}</Banner>}
+
+      <div className="setup-footer">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={(): void => navigate({ kind: 'wizard', step: 5 })}
+        >
+          {t('common.back')}
+        </button>
+        <div className="btn-group">
+          {!allPassed && !skipped && (
+            <button type="button" className="btn btn-ghost" onClick={(): void => setSkipped(true)}>
+              {t('setup.test.skip')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!canFinish}
+            onClick={(): void => {
+              void rt.markSetupComplete();
+            }}
+          >
+            {t('setup.test.finish')}
+          </button>
+        </div>
+      </div>
+    </>
+  );
 }
 
 function TestCard({
-  name, explain, buttonLabel, result, onRun,
+  name,
+  explain,
+  buttonLabel,
+  result,
+  onRun,
 }: {
   name: string;
   explain: string;
@@ -266,22 +280,37 @@ function TestCard({
   onRun: () => Promise<void>;
 }): JSX.Element {
   const t = useT();
+  const done = result.status === 'passed' || result.status === 'failed';
+  let label = buttonLabel;
+  if (result.status === 'running') label = t('setup.test.running');
+  else if (done) label = t('setup.test.again');
   return (
-    <div style={{ padding: 16, background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-subtle)', borderRadius: 8 }}>
-      <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{name}</div>
-      <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 12, lineHeight: 1.4 }}>{explain}</div>
-      {result.status === 'idle' && (
-        <button className="btn btn-secondary" onClick={(): void => { void onRun(); }}>{buttonLabel}</button>
-      )}
-      {result.status === 'running' && (
-        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{t('setup.test.running')}</div>
-      )}
-      {result.status === 'passed' && (
-        <div style={{ fontSize: 12, color: 'var(--success)' }}>{t('setup.test.passed')}</div>
-      )}
-      {result.status === 'failed' && (
-        <div style={{ fontSize: 12, color: 'var(--error)' }}>{t('setup.test.failed', { reason: result.reason ?? '' })}</div>
-      )}
+    <div className={`test-card test-card--${result.status}`}>
+      <div className="test-card__title">{name}</div>
+      <div className="test-card__desc">{explain}</div>
+      <div className="test-card__foot">
+        {result.status === 'passed' && (
+          <Badge tone="ok" dot>
+            {t('setup.test.passed')}
+          </Badge>
+        )}
+        {result.status === 'failed' && (
+          <div className="inline-error" role="alert">
+            {t('setup.test.failed', { reason: result.reason ?? '' })}
+          </div>
+        )}
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          disabled={result.status === 'running'}
+          onClick={(): void => {
+            void onRun();
+          }}
+        >
+          {result.status === 'running' && <span className="spinner" aria-hidden="true" />}
+          {label}
+        </button>
+      </div>
     </div>
   );
 }
