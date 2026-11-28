@@ -46,3 +46,9 @@ release-builds/
 # scratch / brainstorming artifacts
 .superpowers/
 .claude/
+
+# graphify
+graphify-out/
+.graphifyignore
+CLAUDE.md
+.gitattributes

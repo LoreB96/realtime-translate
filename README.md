@@ -282,7 +282,7 @@ The bar stays pinned across sessions — its position is remembered in your pref
 
 ## Assistant (transcript, typed speech, suggestions)
 
-Optional helpers that live in a separate **Live transcript** window (right-click the bar → **Live transcript**). Configure them in **Settings → Assistant: transcript, AI, voice** (route `#/assistant`), also reachable from the transcript window's menu. Opening these settings does not cut the call audio. Everything is off or opt-in where it costs money.
+Optional helpers that live in a separate **Live transcript** window (right-click the bar → **Live transcript**). Configure them under **Settings → AI services**: *Provider and API keys* (all keys in one place), *Models* (the model of each service), *Transcript* and *Suggestions and voice*. The transcript window's menu opens the same Settings. Opening these settings does not cut the call audio. Everything is off or opt-in where it costs money.
 
 - **Live transcript.** While translating, both sides appear automatically from the translation itself. When you are not translating (direct audio), turn on transcription with one click (**Transcribe with OpenAI**, model `gpt-4o-mini-transcribe` by default). Optional: also transcribe your original speech while translating, and translate what the other person says while in direct mode. Transcripts stay in memory; **Export** (.txt / .md) is the only thing written to disk.
 - **Typed speech.** Type a sentence in your language: it is translated and spoken into the call (CABLE-A) with OpenAI TTS (`gpt-4o-mini-tts`), in both modes. Messages are spoken in the order you sent them; Stop cancels them all.
@@ -295,7 +295,7 @@ Optional helpers that live in a separate **Live transcript** window (right-click
 ollama pull qwen3:8b
 ```
 
-Then in Settings → Assistant choose **Ollama**, base URL `http://127.0.0.1:11434/v1`, model `qwen3:8b`, and press **Test connection** (the first test can take a while as the model loads). Typed speech still needs an OpenAI key for the voice (TTS), and transcription in direct mode uses OpenAI (local Whisper is planned for M7).
+Then in **Settings → Models → Text and suggestions** choose **Ollama**, base URL (under *Advanced*) `http://127.0.0.1:11434/v1`, model `qwen3:8b`, and press **Test connection** (the first test can take a while as the model loads). Typed speech still needs an OpenAI key for the voice (TTS), and transcription in direct mode uses OpenAI (local Whisper is planned for M7).
 
 **Assistant costs** (on your OpenAI bill, on top of translation):
 
@@ -574,7 +574,7 @@ This is **the user's OpenAI bill**, not the app's. The app does not collect any 
 | Step 4's "Saída pro Meet" dropdown doesn't show CABLE-A | Auto-detect skipped because saved prefs already had a different value | Open the dropdown manually and pick `CABLE-A Input (VB-Audio Cable A) (recomendado)` from the top |
 | Step 6 Direction A: "Áudio foi roteado mas não voltou pelo CABLE-A" | `selectedToMeet` doesn't actually point at CABLE-A | Go back to Step 4 and re-pick CABLE-A; or check VB-CABLE driver health in Windows Sound settings |
 | Step 6 Direction A: "OpenAI não retornou áudio traduzido" | API key invalid, quota exhausted, or source language doesn't match the WAV | Check key + billing on platform.openai.com |
-| Bar stuck on "Conectando..." | Network issue or invalid key | Right-click → Settings → Edit API key |
+| Bar stuck on "Conectando..." | Network issue or invalid key | Right-click → Settings → Provider and API keys |
 | Translation choppy / gaps | Network instability or CPU saturation | Check connection; close heavy apps |
 | Meet doesn't see CABLE-A as a mic option | Meet was opened before VB-CABLE finished loading | Refresh the Meet tab |
 
@@ -584,7 +584,7 @@ The app watches its own audio and tells you what is wrong and how to fix it:
 
 - **Health chip on the bar**: amber (warning) or red (error) with a short label, e.g. *No audio from call*, *Mic muted*, *Headset disconnected*, *CABLE-A missing*, *Audio paused*. Hover for the full fix, click to open Troubleshooting.
 - **"Direct audio" label**: shown while idle in direct (passthrough) mode. You hear the call and the call hears you, untranslated; press ▶ to translate. This is intended.
-- **Troubleshooting screen**: right-click the bar → *Troubleshooting*, or Settings → *Troubleshooting & audio check*. It contains:
+- **Troubleshooting screen**: right-click the bar → *Troubleshooting*, or Settings → *Audio problems*. It contains:
   - **Audio check**: verifies the key, the four devices, your mic level, the CABLE-A loopback, sound arriving from the call on CABLE-B, and a test tone on your headset. During the check, speak into your mic and press *Test speakers* in the call app (or let the other person talk). Stop the translation first. Every warning/failure comes with a concrete fix.
   - **Problems right now**: the live issues with their fixes.
   - The guides and FAQ below.
