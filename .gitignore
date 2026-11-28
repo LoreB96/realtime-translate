@@ -47,8 +47,19 @@ release-builds/
 .superpowers/
 .claude/
 
+# Driver toolchains and generated packages; never commit signing keys or certificates.
+drivers/artifacts/
+drivers/validation/
+.driver-tools/
+*.pfx
+*.p12
+
 # graphify
 graphify-out/
 .graphifyignore
 CLAUDE.md
 .gitattributes
+
+# Local leftovers: Git Bash crash dumps, Python bytecode caches
+*.stackdump
+__pycache__/
