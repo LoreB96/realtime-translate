@@ -1,5 +1,6 @@
 import type { DeviceInventory, DeviceSummary } from '../../shared/types';
 import type { DevicePrefs } from '../config/userPrefsStore';
+import { isLegacyVirtualDeviceLabel } from './deviceDetector';
 
 type Role = keyof DevicePrefs;
 const INPUT_ROLES: readonly Role[] = ['mic', 'fromMeet'];
@@ -41,8 +42,31 @@ export function reconcileDevices(
   const labels: Record<string, string> = {};
   const remapped: Role[] = [];
 
-  const visit = (role: Role, list: DeviceSummary[]): void => {
+  // The call routes belong exclusively to our two cables. Upgrade saved routes even
+  // while legacy drivers are still installed; never reopen a stale third-party id.
+  for (const [role, endpoint, expectedLabel] of [
+    ['toMeet', inventory.cableA?.playback, 'RT Cable A Input'],
+    ['fromMeet', inventory.cableB?.recording, 'RT Cable B Output'],
+  ] as const) {
     const id = devices[role];
+    if (!id) {
+      if (endpoint) {
+        out[role] = endpoint.deviceId;
+        remapped.push(role);
+      }
+      continue;
+    }
+    if (endpoint && endpoint.deviceId !== id) {
+      out[role] = endpoint.deviceId;
+      remapped.push(role);
+    } else if (!endpoint && savedLabels?.[id]?.replace(/\s*\([^)]*\)$/, '') !== expectedLabel) {
+      delete out[role];
+      remapped.push(role);
+    }
+  }
+
+  const visit = (role: Role, list: DeviceSummary[]): void => {
+    const id = out[role];
     if (!id) return;
     const here = list.find((d) => d.deviceId === id);
     if (here) {
@@ -51,6 +75,13 @@ export function reconcileDevices(
     }
     const label = savedLabels?.[id];
     if (!label) return;
+    // Old versions could save a virtual cable as a microphone or headset. The
+    // detector now hides it, so keeping its id would still let passthrough open it.
+    if ((role === 'mic' || role === 'headset') && isLegacyVirtualDeviceLabel(label)) {
+      delete out[role];
+      remapped.push(role);
+      return;
+    }
     const matches = list.filter((d) => d.label === label);
     if (matches.length !== 1) {
       labels[id] = label; // keep it: the device may come back
@@ -59,7 +90,7 @@ export function reconcileDevices(
     const next = matches[0]!.deviceId;
     out[role] = next;
     labels[next] = label;
-    remapped.push(role);
+    if (!remapped.includes(role)) remapped.push(role);
   };
   for (const role of INPUT_ROLES) visit(role, lists.inputs);
   for (const role of OUTPUT_ROLES) visit(role, lists.outputs);

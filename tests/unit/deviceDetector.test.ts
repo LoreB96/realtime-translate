@@ -8,32 +8,32 @@ const dev = (kind: 'audioinput' | 'audiooutput', label: string, deviceId = label
 });
 
 describe('detectVirtualCables', () => {
-  it('finds VB-CABLE A input/output', () => {
+  it('finds RT Virtual Audio A input/output', () => {
     const devices: DeviceInfo[] = [
-      dev('audiooutput', 'CABLE-A Input (VB-Audio Cable A)'),
-      dev('audioinput', 'CABLE-A Output (VB-Audio Cable A)'),
+      dev('audiooutput', 'RT Cable A Input'),
+      dev('audioinput', 'RT Cable A Output'),
       dev('audiooutput', 'Speakers (Realtek)'),
       dev('audioinput', 'Mic (USB)'),
     ];
     const result = detectVirtualCables(devices);
-    expect(result.cableA?.playback?.label).toContain('CABLE-A Input');
-    expect(result.cableA?.recording?.label).toContain('CABLE-A Output');
+    expect(result.cableA?.playback?.label).toContain('RT Cable A Input');
+    expect(result.cableA?.recording?.label).toContain('RT Cable A Output');
   });
 
-  it('finds VB-CABLE B input/output', () => {
+  it('finds RT Virtual Audio B input/output', () => {
     const devices: DeviceInfo[] = [
-      dev('audiooutput', 'CABLE-B Input (VB-Audio Cable B)'),
-      dev('audioinput', 'CABLE-B Output (VB-Audio Cable B)'),
+      dev('audiooutput', 'RT Cable B Input'),
+      dev('audioinput', 'RT Cable B Output'),
     ];
     const result = detectVirtualCables(devices);
-    expect(result.cableB?.playback?.label).toContain('CABLE-B Input');
-    expect(result.cableB?.recording?.label).toContain('CABLE-B Output');
+    expect(result.cableB?.playback?.label).toContain('RT Cable B Input');
+    expect(result.cableB?.recording?.label).toContain('RT Cable B Output');
   });
 
-  it('handles alternate label formats', () => {
+  it('handles the Windows adapter suffix without accepting other cable names', () => {
     const devices: DeviceInfo[] = [
-      dev('audiooutput', 'VB-Audio Cable A Input'),
-      dev('audioinput', 'VB-Audio Cable A Output'),
+      dev('audiooutput', 'RT Cable A Input (RT Virtual Audio)'),
+      dev('audioinput', 'RT Cable A Output (RT Virtual Audio)'),
     ];
     const result = detectVirtualCables(devices);
     expect(result.cableA?.playback).toBeDefined();
@@ -53,53 +53,71 @@ describe('detectVirtualCables', () => {
   it('listRealDevices excludes virtual cables', () => {
     const devices: DeviceInfo[] = [
       dev('audioinput', 'Mic (USB)'),
-      dev('audioinput', 'CABLE-A Output'),
+      dev('audioinput', 'RT Cable A Output'),
       dev('audiooutput', 'Speakers'),
-      dev('audiooutput', 'CABLE-B Input'),
+      dev('audiooutput', 'RT Cable B Input'),
     ];
     const real = detectVirtualCables(devices).realDevices;
     expect(real.inputs.map((d) => d.label)).toEqual(['Mic (USB)']);
     expect(real.outputs.map((d) => d.label)).toEqual(['Speakers']);
   });
 
-  it('falls back to basic VB-CABLE (no A/B suffix) for cableA', () => {
+  it('rejects the basic cable and Voicemeeter without exposing them as physical choices', () => {
     const devices: DeviceInfo[] = [
       dev('audiooutput', 'CABLE Input (VB-Audio Virtual Cable)'),
       dev('audioinput', 'CABLE Output (VB-Audio Virtual Cable)'),
+      dev('audiooutput', 'Voicemeeter Input'),
       dev('audiooutput', 'Speakers (Realtek)'),
       dev('audioinput', 'Mic (USB)'),
     ];
     const result = detectVirtualCables(devices);
-    expect(result.cableA?.playback?.label).toBe('CABLE Input (VB-Audio Virtual Cable)');
-    expect(result.cableA?.recording?.label).toBe('CABLE Output (VB-Audio Virtual Cable)');
+    expect(result.cableA).toBeUndefined();
     expect(result.cableB).toBeUndefined();
-    // Basic CABLE should also be filtered out of real devices.
     expect(result.realDevices.outputs.map((d) => d.label)).toEqual(['Speakers (Realtek)']);
     expect(result.realDevices.inputs.map((d) => d.label)).toEqual(['Mic (USB)']);
   });
 
-  it('prefers explicit CABLE-A over basic CABLE when both present', () => {
+  it('falls back to VB-Audio CABLE-A/B when RT Virtual Audio is not installed', () => {
+    const devices: DeviceInfo[] = [
+      dev('audiooutput', 'CABLE-A In 16ch (VB-Audio Virtual Cable A)'),
+      dev('audiooutput', 'CABLE-A Input (VB-Audio Virtual Cable A)'),
+      dev('audioinput', 'CABLE-A Output (VB-Audio Virtual Cable A)'),
+      dev('audiooutput', 'CABLE-B Input (VB-Audio Virtual Cable B)'),
+      dev('audioinput', 'CABLE-B Output (VB-Audio Virtual Cable B)'),
+      dev('audiooutput', 'Speakers (Realtek)'),
+      dev('audioinput', 'Mic (USB)'),
+    ];
+    const result = detectVirtualCables(devices);
+    expect(result.cableA?.playback?.label).toBe('CABLE-A Input (VB-Audio Virtual Cable A)');
+    expect(result.cableA?.recording?.label).toBe('CABLE-A Output (VB-Audio Virtual Cable A)');
+    expect(result.cableB?.playback?.label).toBe('CABLE-B Input (VB-Audio Virtual Cable B)');
+    expect(result.cableB?.recording?.label).toBe('CABLE-B Output (VB-Audio Virtual Cable B)');
+    expect(result.realDevices.outputs.map((d) => d.label)).toEqual(['Speakers (Realtek)']);
+    expect(result.realDevices.inputs.map((d) => d.label)).toEqual(['Mic (USB)']);
+  });
+
+  it('uses only our endpoints when legacy endpoints precede them', () => {
     const devices: DeviceInfo[] = [
       dev('audiooutput', 'CABLE-A Input (VB-Audio Cable A)'),
       dev('audioinput', 'CABLE-A Output (VB-Audio Cable A)'),
-      dev('audiooutput', 'CABLE Input (VB-Audio Virtual Cable)'),
-      dev('audioinput', 'CABLE Output (VB-Audio Virtual Cable)'),
+      dev('audiooutput', 'RT Cable A Input'),
+      dev('audioinput', 'RT Cable A Output'),
     ];
     const result = detectVirtualCables(devices);
-    expect(result.cableA?.playback?.label).toBe('CABLE-A Input (VB-Audio Cable A)');
-    expect(result.cableA?.recording?.label).toBe('CABLE-A Output (VB-Audio Cable A)');
+    expect(result.cableA?.playback?.label).toBe('RT Cable A Input');
+    expect(result.cableA?.recording?.label).toBe('RT Cable A Output');
   });
 
   it("ignores Chromium's 'default'/'communications' pseudo-devices (listed first on Windows)", () => {
     const devices: DeviceInfo[] = [
-      { kind: 'audiooutput', deviceId: 'default', label: 'Default - CABLE-A Input (VB-Audio Cable A)' },
+      { kind: 'audiooutput', deviceId: 'default', label: 'Default - RT Cable A Input' },
       { kind: 'audiooutput', deviceId: 'communications', label: 'Communications - Headset (USB)' },
       { kind: 'audioinput', deviceId: 'default', label: 'Default - Mic (USB)' },
-      { kind: 'audioinput', deviceId: 'communications', label: 'Communications - CABLE-B Output (VB-Audio Cable B)' },
-      { kind: 'audiooutput', deviceId: 'id-cable-a-in', label: 'CABLE-A Input (VB-Audio Cable A)' },
-      { kind: 'audioinput', deviceId: 'id-cable-a-out', label: 'CABLE-A Output (VB-Audio Cable A)' },
-      { kind: 'audiooutput', deviceId: 'id-cable-b-in', label: 'CABLE-B Input (VB-Audio Cable B)' },
-      { kind: 'audioinput', deviceId: 'id-cable-b-out', label: 'CABLE-B Output (VB-Audio Cable B)' },
+      { kind: 'audioinput', deviceId: 'communications', label: 'Communications - RT Cable B Output' },
+      { kind: 'audiooutput', deviceId: 'id-cable-a-in', label: 'RT Cable A Input' },
+      { kind: 'audioinput', deviceId: 'id-cable-a-out', label: 'RT Cable A Output' },
+      { kind: 'audiooutput', deviceId: 'id-cable-b-in', label: 'RT Cable B Input' },
+      { kind: 'audioinput', deviceId: 'id-cable-b-out', label: 'RT Cable B Output' },
       { kind: 'audiooutput', deviceId: 'id-headset', label: 'Headset (USB)' },
       { kind: 'audioinput', deviceId: 'id-mic', label: 'Mic (USB)' },
     ];
